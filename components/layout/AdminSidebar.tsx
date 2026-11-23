@@ -10,6 +10,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Profile } from '@/lib/types'
 import { initialsOf } from '@/lib/avatar'
 import { useUserAvatar } from './UserAvatarContext'
+import { SupportModeToggle } from './SupportModeToggle'
 
 interface AdminSidebarProps {
   profile: Profile | null
@@ -111,6 +112,8 @@ export function AdminSidebar({ profile, onClose }: AdminSidebarProps) {
           </div>
         ))}
       </nav>
+
+      <SupportModeToggle />
 
       {/* User section */}
       <div className="border-t border-white/10 p-4">
