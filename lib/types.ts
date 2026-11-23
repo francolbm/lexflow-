@@ -22,6 +22,12 @@ export type DemandStatus =
   | 'finalized'
   | 'archived'
   | 'deletion_requested'
+  // Modelo v2 (self-service): a IA produz, o assistente supervisiona, o revisor assina com cerco
+  | 'in_ai_production'
+  | 'in_supervision'
+  | 'in_lawyer_review'
+  | 'adjustments_requested'
+  | 'signature_checkpoint'
 
 export type DemandUrgency = 'low' | 'medium' | 'high' | 'urgent'
 
@@ -321,6 +327,11 @@ export const STATUS_LABELS: Record<DemandStatus, string> = {
   finalized: 'Finalizado',
   archived: 'Arquivado',
   deletion_requested: 'Exclusão Solicitada',
+  in_ai_production: 'Em Produção IA',
+  in_supervision: 'Em Supervisão',
+  in_lawyer_review: 'Em Revisão do Advogado',
+  adjustments_requested: 'Ajustes Solicitados',
+  signature_checkpoint: 'Checkpoint de Assinatura',
 }
 
 export const URGENCY_LABELS: Record<DemandUrgency, string> = {

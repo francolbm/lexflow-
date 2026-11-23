@@ -7,39 +7,21 @@ import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { createClient } from '@/lib/supabase/client'
 import { DemandStatus, STATUS_LABELS } from '@/lib/types'
-import { Loader2, Upload, FileText, X, Sparkles, FileSearch } from 'lucide-react'
+import { SUPPORT_STATUSES } from '@/lib/demand-flow'
+import { Loader2, Sparkles, FileSearch } from 'lucide-react'
 
 interface AdminDemandActionsProps {
   demandId: string
   currentStatus: DemandStatus
-  operatorId: string
-  orgId: string
 }
 
-const statusTransitions: Record<DemandStatus, DemandStatus[]> = {
-  received: ['in_triage'],
-  in_triage: ['in_production', 'awaiting_complement', 'received'],
-  awaiting_complement: ['in_triage'],
-  in_production: ['in_internal_review', 'delivered', 'in_triage'],
-  in_internal_review: ['delivered', 'in_production'],
-  delivered: ['finalized', 'revision_requested'],
-  revision_requested: ['in_production'],
-  finalized: ['archived'],
-  archived: [],
-  deletion_requested: [],
-}
-
-export function AdminDemandActions({ demandId, currentStatus, operatorId, orgId }: AdminDemandActionsProps) {
+export function AdminDemandActions({ demandId, currentStatus }: AdminDemandActionsProps) {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
   const [newStatus, setNewStatus] = useState<DemandStatus | ''>('')
   const [statusNotes, setStatusNotes] = useState('')
-  const [deliveryNotes, setDeliveryNotes] = useState('')
   const [internalNote, setInternalNote] = useState('')
-  const [deliveryFile, setDeliveryFile] = useState<File | null>(null)
-  const [visibleToClient, setVisibleToClient] = useState(true)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [aiLoading, setAiLoading] = useState<'generate' | 'adjust' | null>(null)
@@ -53,137 +35,30 @@ export function AdminDemandActions({ demandId, currentStatus, operatorId, orgId 
     map: any
   } | null>(null)
 
-  const nextStatuses = statusTransitions[currentStatus] || []
+  const nextStatuses = SUPPORT_STATUSES.filter((s) => s !== currentStatus)
+
+  // Toda gravação da equipe passa pelo servidor, e só com o Modo Suporte ligado (a RLS só deixa a equipe LER).
+  async function postAction(payload: Record<string, unknown>) {
+    const res = await fetch(`/api/demands/${demandId}/support-action`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload),
+    })
+    const data = await res.json().catch(() => ({}))
+    return { ok: res.ok, data }
+  }
 
   async function handleStatusUpdate() {
     if (!newStatus) return
     setLoading(true)
     setError('')
-
-    const supabase = createClient()
-
-    const { error } = await supabase
-      .from('demands')
-      .update({ status: newStatus })
-      .eq('id', demandId)
-
-    if (error) {
-      setError('Erro ao atualizar status: ' + error.message)
+    const { ok, data } = await postAction({ action: 'status', newStatus, notes: statusNotes })
+    if (!ok) {
+      setError('Erro ao atualizar status: ' + (data.error || 'tente novamente'))
     } else {
-      // Record history
-      await supabase.from('demand_status_history').insert({
-        demand_id: demandId,
-        organization_id: orgId,
-        changed_by: operatorId,
-        previous_status: currentStatus,
-        new_status: newStatus,
-        notes: statusNotes || null,
-      })
-
-      await supabase.from('audit_logs').insert({
-        organization_id: orgId,
-        user_id: operatorId,
-        action: 'status_update',
-        entity: 'demands',
-        entity_id: demandId,
-        previous_data: { status: currentStatus },
-        new_data: { status: newStatus, notes: statusNotes || null },
-      })
-
       setSuccess(`Status atualizado para: ${STATUS_LABELS[newStatus]}`)
       setNewStatus('')
       setStatusNotes('')
       setTimeout(() => { setSuccess(''); router.refresh() }, 1500)
     }
-    setLoading(false)
-  }
-
-  async function handleDeliveryUpload() {
-    if (!deliveryFile) return
-    setLoading(true)
-    setError('')
-
-    const supabase = createClient()
-
-    // Get next version number
-    const { count } = await supabase
-      .from('deliveries')
-      .select('id', { count: 'exact' })
-      .eq('demand_id', demandId)
-
-    const versionNo = (count || 0) + 1
-
-    // Create delivery record
-    const { data: delivery, error: deliveryError } = await supabase
-      .from('deliveries')
-      .insert({
-        demand_id: demandId,
-        organization_id: orgId,
-        version_no: versionNo,
-        delivered_by: operatorId,
-        notes: deliveryNotes || null,
-        visible_to_client: visibleToClient,
-      })
-      .select()
-      .single()
-
-    if (deliveryError || !delivery) {
-      setError('Erro ao registrar entrega: ' + (deliveryError?.message || 'Erro desconhecido'))
-      setLoading(false)
-      return
-    }
-
-    // Upload file
-    const filePath = `${orgId}/deliveries/${demandId}/${versionNo}-${deliveryFile.name}`
-    const { error: uploadError } = await supabase.storage
-      .from('delivery-files')
-      .upload(filePath, deliveryFile)
-
-    if (uploadError) {
-      // File upload might fail if bucket doesn't exist, but we still record the delivery
-      console.warn('File upload warning:', uploadError.message)
-    } else {
-      await supabase.from('delivery_files').insert({
-        delivery_id: delivery.id,
-        organization_id: orgId,
-        uploaded_by: operatorId,
-        bucket_name: 'delivery-files',
-        storage_path: filePath,
-        original_name: deliveryFile.name,
-        mime_type: deliveryFile.type || null,
-      })
-    }
-
-    await supabase.from('audit_logs').insert({
-      organization_id: orgId,
-      user_id: operatorId,
-      action: 'manual_delivery',
-      entity: 'deliveries',
-      entity_id: delivery.id,
-      new_data: { demand_id: demandId, version_no: versionNo, visible_to_client: visibleToClient },
-    })
-
-    // Move to review if in production
-    if (currentStatus === 'in_production' || currentStatus === 'revision_requested') {
-      await supabase
-        .from('demands')
-        .update({ status: 'delivered' })
-        .eq('id', demandId)
-
-      await supabase.from('demand_status_history').insert({
-        demand_id: demandId,
-        organization_id: orgId,
-        changed_by: operatorId,
-        previous_status: currentStatus,
-        new_status: 'delivered',
-        notes: `Minuta v${versionNo} entregue`,
-      })
-    }
-
-    setDeliveryFile(null)
-    setDeliveryNotes('')
-    setSuccess(`Minuta v${versionNo} enviada com sucesso!`)
-    setTimeout(() => { setSuccess(''); router.refresh() }, 2000)
     setLoading(false)
   }
 
@@ -279,26 +154,21 @@ export function AdminDemandActions({ demandId, currentStatus, operatorId, orgId 
   async function handleInternalNote() {
     if (!internalNote.trim()) return
     setLoading(true)
-
-    const supabase = createClient()
-    await supabase.from('comments').insert({
-      demand_id: demandId,
-      organization_id: orgId,
-      author_user_id: operatorId,
-      body: internalNote,
-      internal_only: true,
-    })
-
-    setInternalNote('')
-    setSuccess('Nota interna adicionada.')
-    setTimeout(() => setSuccess(''), 1500)
+    const { ok, data } = await postAction({ action: 'nota', body: internalNote })
+    if (!ok) {
+      setError('Erro ao salvar a nota: ' + (data.error || 'tente novamente'))
+    } else {
+      setInternalNote('')
+      setSuccess('Nota interna adicionada.')
+      setTimeout(() => { setSuccess(''); router.refresh() }, 1500)
+    }
     setLoading(false)
   }
 
   return (
     <Card className="border-0" style={{ backgroundColor: '#0d1f38' }}>
       <CardHeader>
-        <CardTitle className="text-white text-base">Ações do Operador</CardTitle>
+        <CardTitle className="text-white text-base">Intervenção de Suporte</CardTitle>
       </CardHeader>
       <CardContent className="space-y-6">
         {error && (
@@ -434,8 +304,7 @@ export function AdminDemandActions({ demandId, currentStatus, operatorId, orgId 
             Gerar Rascunho com IA
           </Label>
           <p className="text-gray-500 text-xs leading-relaxed">
-            Gera uma minuta a partir do briefing e salva como entrega interna (não visível ao cliente)
-            para revisão antes do envio.
+            Gera a minuta a partir do briefing e leva a demanda para "Em Supervisão".
           </p>
           <Button
             onClick={handleGenerateDraft}
@@ -450,7 +319,7 @@ export function AdminDemandActions({ demandId, currentStatus, operatorId, orgId 
             Gerar Rascunho com IA
           </Button>
 
-          {currentStatus === 'revision_requested' && (
+          {currentStatus === 'adjustments_requested' && (
             <Button
               onClick={handleApplyAdjustmentWithAI}
               disabled={aiLoading !== null}
@@ -462,7 +331,7 @@ export function AdminDemandActions({ demandId, currentStatus, operatorId, orgId 
               ) : (
                 <Sparkles className="h-4 w-4 mr-2" />
               )}
-              Aplicar ajuste solicitado com IA
+              Regerar com os ajustes do revisor
             </Button>
           )}
 
@@ -476,69 +345,6 @@ export function AdminDemandActions({ demandId, currentStatus, operatorId, orgId 
               </div>
             </div>
           )}
-        </div>
-
-        {/* Delivery upload */}
-        <div className="space-y-3 pt-2 border-t border-white/10">
-          <Label className="text-gray-300 text-sm font-medium">Enviar Minuta</Label>
-          <div
-            className="border-2 border-dashed rounded-lg p-4 text-center cursor-pointer transition-colors hover:border-yellow-500/40"
-            style={{ borderColor: deliveryFile ? '#d4af37' : 'rgba(255,255,255,0.15)' }}
-            onClick={() => document.getElementById('delivery-file-upload')?.click()}
-          >
-            <input
-              id="delivery-file-upload"
-              type="file"
-              className="hidden"
-              onChange={(e) => setDeliveryFile(e.target.files?.[0] || null)}
-              accept=".pdf,.doc,.docx,.txt"
-            />
-            {deliveryFile ? (
-              <div className="flex items-center gap-2 justify-center">
-                <FileText className="h-4 w-4" style={{ color: '#d4af37' }} />
-                <span className="text-white text-sm truncate max-w-[180px]">{deliveryFile.name}</span>
-                <button
-                  type="button"
-                  onClick={(e) => { e.stopPropagation(); setDeliveryFile(null) }}
-                  className="text-gray-500 hover:text-red-400"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            ) : (
-              <>
-                <Upload className="h-5 w-5 mx-auto mb-1 text-gray-500" />
-                <p className="text-gray-400 text-sm">Clique para selecionar</p>
-                <p className="text-gray-600 text-xs">PDF, DOC, DOCX, TXT</p>
-              </>
-            )}
-          </div>
-          <Textarea
-            placeholder="Notas sobre esta versão..."
-            value={deliveryNotes}
-            onChange={(e) => setDeliveryNotes(e.target.value)}
-            className="bg-white/5 border-white/20 text-white placeholder:text-gray-500 min-h-[70px]"
-          />
-          <div className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              id="visibleToClient"
-              checked={visibleToClient}
-              onChange={(e) => setVisibleToClient(e.target.checked)}
-              className="h-4 w-4 cursor-pointer"
-            />
-            <Label htmlFor="visibleToClient" className="text-gray-400 text-sm cursor-pointer">
-              Visível ao cliente
-            </Label>
-          </div>
-          <Button
-            onClick={handleDeliveryUpload}
-            disabled={loading || !deliveryFile}
-            className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold"
-          >
-            {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Upload className="h-4 w-4 mr-2" />}
-            Enviar Minuta
-          </Button>
         </div>
 
         {/* Internal note */}

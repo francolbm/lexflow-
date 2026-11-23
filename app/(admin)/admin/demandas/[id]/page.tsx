@@ -1,11 +1,15 @@
 import { redirect, notFound } from 'next/navigation'
+import { cookies } from 'next/headers'
 import { createClient } from '@/lib/supabase/server'
+import { SUPPORT_COOKIE, verifySupportToken } from '@/lib/support-mode'
 import { StatusBadge } from '@/components/demandas/StatusBadge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { DemandStatus, STATUS_LABELS } from '@/lib/types'
 import { AdminDemandActions } from '@/components/demandas/AdminDemandActions'
 import Link from 'next/link'
+import { DownloadFileButton } from '@/components/demandas/DownloadFileButton'
+import { TIMELINE, timelineIndex } from '@/lib/demand-flow'
 import { ChevronLeft, FileText, User, Calendar, CheckCircle, AlertTriangle } from 'lucide-react'
 
 export default async function AdminDemandDetailPage({ params }: { params: { id: string } }) {
@@ -76,10 +80,9 @@ export default async function AdminDemandDetailPage({ params }: { params: { id: 
     low: 'Baixa', medium: 'Média', high: 'Alta', urgent: 'Urgente',
   }
 
-  const statusOrder: DemandStatus[] = [
-    'received', 'in_triage', 'in_production', 'delivered', 'revision_requested', 'finalized'
-  ]
-  const currentStatusIdx = statusOrder.indexOf(demand.status as DemandStatus)
+  const statusOrder = TIMELINE
+  const currentStatusIdx = timelineIndex(demand.status as DemandStatus)
+  const support = verifySupportToken(cookies().get(SUPPORT_COOKIE)?.value, user.id)
   const createdByProfile = demand.profiles as { full_name: string; email: string; oab_number: string | null } | null
 
   return (
@@ -87,7 +90,7 @@ export default async function AdminDemandDetailPage({ params }: { params: { id: 
       {/* Back */}
       <Link href="/admin" className="inline-flex items-center gap-1 text-gray-400 hover:text-white text-sm mb-6 transition-colors group">
         <ChevronLeft className="h-4 w-4 group-hover:-translate-x-0.5 transition-transform" />
-        Fila de Operação
+        Fila de Demandas
       </Link>
 
       {/* Header card */}
@@ -218,10 +221,8 @@ export default async function AdminDemandDetailPage({ params }: { params: { id: 
                       <div className="flex items-center gap-2">
                         <span className="text-white text-sm font-medium">v{delivery.version_no}</span>
                         <span className="text-gray-500 text-xs">{formatDate(delivery.created_at)}</span>
-                        {delivery.visible_to_client ? (
-                          <Badge variant="outline" className="text-xs border-green-500/30 text-green-400">Visível ao cliente</Badge>
-                        ) : (
-                          <Badge variant="outline" className="text-xs border-gray-500/30 text-gray-500">Interno</Badge>
+                        {delivery.generated_by_ai && (
+                          <Badge variant="outline" className="text-xs border-yellow-500/30 text-yellow-400">IA</Badge>
                         )}
                       </div>
                       {delivery.approved_at && (
@@ -238,6 +239,7 @@ export default async function AdminDemandDetailPage({ params }: { params: { id: 
                       <div key={df.id} className="flex items-center gap-2 text-sm text-gray-400">
                         <FileText className="h-3.5 w-3.5" />
                         <span>{df.original_name}</span>
+                        <DownloadFileButton fileId={df.id} />
                       </div>
                     ))}
                   </div>
@@ -273,12 +275,17 @@ export default async function AdminDemandDetailPage({ params }: { params: { id: 
         {/* Sidebar */}
         <div className="space-y-6">
           {/* Admin actions */}
-          <AdminDemandActions
-            demandId={demand.id}
-            currentStatus={demand.status as DemandStatus}
-            operatorId={user.id}
-            orgId={demand.organization_id}
-          />
+          {support ? (
+            <AdminDemandActions demandId={demand.id} currentStatus={demand.status as DemandStatus} />
+          ) : (
+            <Card className="border-0" style={{ backgroundColor: '#0d1f38' }} data-readonly-notice>
+              <CardHeader><CardTitle className="text-white text-base">Somente leitura</CardTitle></CardHeader>
+              <CardContent className="text-gray-400 text-sm leading-relaxed">
+                A produção e a revisão da peça são do escritório. Para intervir (bug do cliente, suporte técnico, debug),
+                ative o <strong className="text-gray-200">Modo Suporte</strong> no menu lateral e informe o motivo; a intervenção fica no log de auditoria.
+              </CardContent>
+            </Card>
+          )}
 
           {/* Timeline */}
           <Card className="border-0" style={{ backgroundColor: '#0d1f38' }}>

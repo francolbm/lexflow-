@@ -1,0 +1,272 @@
+// Ciclo completo da demanda no modelo v2, pelas rotas reais, com Supabase em memória.
+// Cobre: Bug 1 (equipe altera -> escritório lê), papéis (403), cerco da assinatura e download final.
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { NextRequest } from 'next/server'
+import { FakeDb, uid } from '@/lib/test-utils/fake-supabase'
+import { createSupportToken, SUPPORT_COOKIE } from '@/lib/support-mode'
+import { SIGNATURE_DECLARATION } from '@/lib/signature'
+
+const h = vi.hoisted(() => ({
+  db: null as unknown as { from: (t: string) => unknown },
+  userId: null as string | null,
+  cookies: {} as Record<string, string>,
+  aiFail: false,
+}))
+
+vi.mock('@/lib/supabase/server', () => ({
+  createClient: () => ({
+    auth: { getUser: async () => ({ data: { user: h.userId ? { id: h.userId } : null } }) },
+    from: (t: string) => h.db.from(t),
+  }),
+  createServiceClient: () => h.db,
+}))
+vi.mock('next/headers', () => ({
+  cookies: () => ({ get: (n: string) => (h.cookies[n] !== undefined ? { value: h.cookies[n] } : undefined) }),
+}))
+vi.mock('@/lib/ai/claude', () => ({
+  TRUNCATION_NOTICE: '[truncado]',
+  generateWithClaudeDetailed: vi.fn(async () => {
+    if (h.aiFail) throw new Error('falha simulada da IA')
+    return { text: 'MINUTA GERADA PELA IA', truncated: false }
+  }),
+}))
+vi.mock('@/lib/ai/extract-text', () => ({ extractSupportFilesText: async () => '' }))
+
+import { POST as generateDraft } from '@/app/api/ai/generate-draft/route'
+import { POST as forward } from '@/app/api/demands/[id]/forward-to-reviewer/route'
+import { POST as requestAdjustment } from '@/app/api/demands/[id]/request-adjustment/route'
+import { POST as approveForSigning } from '@/app/api/demands/[id]/approve-for-signing/route'
+import { POST as sign } from '@/app/api/demands/[id]/sign/route'
+import { GET as downloadFinal } from '@/app/api/demands/[id]/download-final/route'
+import { POST as supportAction } from '@/app/api/demands/[id]/support-action/route'
+
+const ORG = uid(), OTHER_ORG = uid(), DEMAND = uid()
+const U = { staff: uid(), assistant: uid(), reviewer: uid(), owner: uid(), outsider: uid() }
+
+let db: FakeDb
+function seed() {
+  db = new FakeDb({
+    profiles: [
+      { id: U.staff, role: 'admin' }, { id: U.assistant, role: 'assistente' }, { id: U.reviewer, role: 'advogado', oab_number: '123456', oab_uf: 'SP' },
+      { id: U.owner, role: 'advogado' }, { id: U.outsider, role: 'advogado' },
+    ],
+    organization_members: [
+      { organization_id: ORG, user_id: U.assistant, role: 'assistant', status: 'active', is_reviewer: false },
+      { organization_id: ORG, user_id: U.reviewer, role: 'lawyer', status: 'active', is_reviewer: true },
+      { organization_id: ORG, user_id: U.owner, role: 'admin', status: 'active', is_reviewer: false },
+      { organization_id: OTHER_ORG, user_id: U.outsider, role: 'lawyer', status: 'active', is_reviewer: true },
+    ],
+    demands: [{ id: DEMAND, organization_id: ORG, status: 'received', adjustment_notes: null, title: 'Petição', demand_type: 'petition' }],
+  })
+  h.db = db; h.userId = null; h.cookies = {}; h.aiFail = false
+}
+
+const ctx = { params: { id: DEMAND } }
+const req = (body?: unknown, headers: Record<string, string> = {}) =>
+  new NextRequest('http://localhost/api', { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body), headers })
+const as = (userId: string | null) => { h.userId = userId }
+const status = () => db.rows('demands')[0].status as string
+const put = (s: string) => { db.rows('demands')[0].status = s }
+
+beforeEach(seed)
+
+describe('Bug 1 — a equipe altera, o escritório enxerga', () => {
+  it('sem Modo Suporte a equipe não grava (403) e a demanda não muda', async () => {
+    as(U.staff)
+    const res = await supportAction(req({ action: 'status', newStatus: 'in_supervision' }), ctx)
+    expect(res.status).toBe(403)
+    expect(status()).toBe('received')
+  })
+
+  it('com Modo Suporte: staff muda o status -> o assistente do escritório lê o status novo, com histórico e audit com motivo', async () => {
+    as(U.staff)
+    h.cookies[SUPPORT_COOKIE] = createSupportToken(U.staff, 'Cliente reportou demanda travada na fila')
+    const res = await supportAction(req({ action: 'status', newStatus: 'in_supervision' }), ctx)
+    expect(res.status).toBe(200)
+
+    // leitura do lado do escritório (outro usuário, mesma base)
+    as(U.assistant)
+    const read = await db.from('demands').select('status').eq('id', DEMAND).single()
+    expect(read.data.status).toBe('in_supervision')
+    const hist = db.rows('demand_status_history')
+    expect(hist).toHaveLength(1)
+    expect(hist[0]).toMatchObject({ previous_status: 'received', new_status: 'in_supervision', changed_by: U.staff })
+    const audit = db.rows('audit_logs')[0]
+    expect(audit.action).toBe('support_status_update')
+    expect(audit.new_data).toMatchObject({ support_mode: true, support_reason: 'Cliente reportou demanda travada na fila' })
+  })
+
+  it('token de suporte de outro usuário não vale; staff não finaliza', async () => {
+    as(U.staff)
+    h.cookies[SUPPORT_COOKIE] = createSupportToken(U.owner, 'motivo suficientemente longo')
+    expect((await supportAction(req({ action: 'status', newStatus: 'in_supervision' }), ctx)).status).toBe(403)
+    h.cookies[SUPPORT_COOKIE] = createSupportToken(U.staff, 'motivo suficientemente longo')
+    expect((await supportAction(req({ action: 'status', newStatus: 'finalized' }), ctx)).status).toBe(409)
+  })
+
+  it('membro do escritório não usa a rota de suporte', async () => {
+    as(U.owner)
+    expect((await supportAction(req({ action: 'status', newStatus: 'in_supervision' }), ctx)).status).toBe(403)
+  })
+})
+
+describe('papéis: 403, 404 e 409', () => {
+  it('sem login: 401 em todas as rotas', async () => {
+    as(null)
+    for (const r of [forward, requestAdjustment, approveForSigning, sign]) expect((await r(req({}), ctx)).status).toBe(401)
+    expect((await downloadFinal(req(), ctx)).status).toBe(401)
+    expect((await generateDraft(req({ demandId: DEMAND }))).status).toBe(401)
+  })
+
+  it('quem é de outro escritório não vê a demanda (404)', async () => {
+    as(U.outsider)
+    for (const r of [forward, requestAdjustment, approveForSigning, sign]) expect((await r(req({ notes: 'x', declaration_accepted: true }), ctx)).status).toBe(404)
+    expect((await downloadFinal(req(), ctx)).status).toBe(404)
+    expect((await generateDraft(req({ demandId: DEMAND }))).status).toBe(404)
+  })
+
+  it.each([['assistente', () => U.assistant], ['dono sem is_reviewer', () => U.owner]])('%s: 403 em pedir ajustes, aprovar e assinar', async (_n, who) => {
+    as(who())
+    put('in_lawyer_review')
+    expect((await requestAdjustment(req({ notes: 'refazer' }), ctx)).status).toBe(403)
+    expect((await approveForSigning(req(), ctx)).status).toBe(403)
+    put('signature_checkpoint')
+    expect((await sign(req({ declaration_accepted: true }), ctx)).status).toBe(403)
+    expect(status()).toBe('signature_checkpoint')
+    expect(db.rows('demand_signatures')).toHaveLength(0)
+  })
+
+  it('revisor não é operador do rascunho? Pode: dono/advogado/assistente geram; ação fora do status = 409', async () => {
+    as(U.reviewer)
+    put('in_lawyer_review')
+    expect((await generateDraft(req({ demandId: DEMAND }))).status).toBe(409)
+    expect((await forward(req(), ctx)).status).toBe(409)
+    put('received')
+    expect((await approveForSigning(req(), ctx)).status).toBe(409)
+    expect((await sign(req({ declaration_accepted: true }), ctx)).status).toBe(409)
+  })
+
+  it('a equipe PennaJus (mesmo em Modo Suporte) não assina nem aprova', async () => {
+    as(U.staff)
+    h.cookies[SUPPORT_COOKIE] = createSupportToken(U.staff, 'intervenção de suporte técnico')
+    put('signature_checkpoint')
+    expect((await sign(req({ declaration_accepted: true }), ctx)).status).toBe(403)
+    put('in_lawyer_review')
+    expect((await approveForSigning(req(), ctx)).status).toBe(403)
+  })
+})
+
+describe('ciclo completo v2', () => {
+  it('Recebido → IA → Supervisão → Revisão → Ajustes → Supervisão → Revisão → Checkpoint → Finalizado, com download travado até assinar', async () => {
+    // 1) assistente gera o rascunho (manual)
+    as(U.assistant)
+    let res = await generateDraft(req({ demandId: DEMAND }))
+    expect(res.status).toBe(200)
+    expect(status()).toBe('in_supervision')
+    expect(db.rows('deliveries')).toHaveLength(1)
+    expect(db.rows('deliveries')[0]).toMatchObject({ version_no: 1, generated_by_ai: true, visible_to_client: false })
+
+    // 2) encaminha ao revisor
+    res = await forward(req(), ctx)
+    expect(res.status).toBe(200)
+    expect(status()).toBe('in_lawyer_review')
+
+    // 3) revisor pede ajustes (sem texto = 400) e a IA regera -> volta para a supervisão com v2
+    as(U.reviewer)
+    expect((await requestAdjustment(req({ notes: '  ' }), ctx)).status).toBe(400)
+    res = await requestAdjustment(req({ notes: 'Incluir pedido de tutela de urgência' }), ctx)
+    expect(res.status).toBe(200)
+    expect(status()).toBe('in_supervision')
+    expect(db.rows('deliveries').map((d) => d.version_no)).toEqual([1, 2])
+    expect(db.rows('demands')[0].adjustment_notes).toBe('Incluir pedido de tutela de urgência')
+    expect(db.rows('audit_logs').some((a) => a.action === 'demand_request_adjustment')).toBe(true)
+
+    // 4) assistente encaminha de novo; revisor aprova para assinatura
+    as(U.assistant)
+    expect((await forward(req(), ctx)).status).toBe(200)
+    as(U.reviewer)
+    expect((await approveForSigning(req(), ctx)).status).toBe(200)
+    expect(status()).toBe('signature_checkpoint')
+
+    // download final travado antes da assinatura (Camada 3)
+    expect((await downloadFinal(req(), ctx)).status).toBe(403)
+
+    // 5) assinatura exige a declaração aceita
+    expect((await sign(req({}), ctx)).status).toBe(400)
+    expect((await sign(req({ declaration_accepted: false }), ctx)).status).toBe(400)
+    expect(status()).toBe('signature_checkpoint')
+    expect(db.rows('demand_signatures')).toHaveLength(0)
+
+    res = await sign(req({ declaration_accepted: true }, { 'x-forwarded-for': '203.0.113.7, 10.0.0.1', 'user-agent': 'vitest' }), ctx)
+    expect(res.status).toBe(200)
+    expect(status()).toBe('finalized')
+
+    const sig = db.rows('demand_signatures')[0]
+    expect(sig.signature_declaration).toBe(SIGNATURE_DECLARATION)
+    expect(sig).toMatchObject({ signed_by: U.reviewer, oab_validation_source: 'stub', ip_address: '203.0.113.7', user_agent: 'vitest', oab_number: '123456' })
+    expect(sig.oab_validated_at).toBeTruthy()
+    expect(sig.delivery_id).toBe(db.rows('deliveries').find((d) => d.version_no === 2)!.id)
+    const signedAudit = db.rows('audit_logs').find((a) => a.action === 'demand_signed')!
+    expect(signedAudit.new_data).toMatchObject({ declaration: SIGNATURE_DECLARATION, ip_address: '203.0.113.7', oab_validation_source: 'stub' })
+
+    // 6) download final liberado só para quem é do escritório; staff e estranho não
+    db.rows('delivery_files').push({ delivery_id: sig.delivery_id, bucket_name: 'delivery-files', storage_path: 'x/v2.txt', original_name: 'peca.txt', created_at: '2026-01-01' })
+    as(U.assistant)
+    const dl = await downloadFinal(req(), ctx)
+    expect(dl.status).toBe(307)
+    expect(dl.headers.get('location')).toContain('https://storage.test/signed/delivery-files/x/v2.txt')
+    expect(db.rows('audit_logs').some((a) => a.action === 'final_download')).toBe(true)
+    as(U.staff)
+    expect((await downloadFinal(req(), ctx)).status).toBe(403)
+    as(U.outsider)
+    expect((await downloadFinal(req(), ctx)).status).toBe(404)
+  })
+
+  it('assinatura repetida é idempotente: não duplica e não quebra', async () => {
+    as(U.reviewer); put('signature_checkpoint')
+    db.rows('deliveries').push({ id: uid(), demand_id: DEMAND, version_no: 1 })
+    expect((await sign(req({ declaration_accepted: true }), ctx)).status).toBe(200)
+    expect((await sign(req({ declaration_accepted: true }), ctx)).status).toBe(409) // já finalizada
+    expect(db.rows('demand_signatures')).toHaveLength(1)
+  })
+
+  it('falha da IA devolve a demanda ao status anterior (nada fica preso em "Em Produção IA")', async () => {
+    as(U.assistant); h.aiFail = true
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const res = await generateDraft(req({ demandId: DEMAND }))
+    expect(res.status).toBe(500)
+    expect(status()).toBe('received')
+    expect(db.rows('deliveries')).toHaveLength(0)
+  })
+
+  it('encaminhar sem nenhuma versão é 409', async () => {
+    as(U.assistant); put('in_supervision')
+    const res = await forward(req(), ctx)
+    expect(res.status).toBe(409)
+    expect(status()).toBe('in_supervision')
+  })
+})
+
+describe('cerco no banco (regra emulada, igual ao trigger v2_0b)', () => {
+  it('finalizar sem assinatura é recusado, mesmo por chave de serviço', async () => {
+    const r = await db.from('demands').update({ status: 'finalized' }).eq('id', DEMAND).select('id')
+    expect(r.error?.message).toMatch(/assinatura/)
+    expect(status()).toBe('received')
+  })
+  it('download final com status finalizado mas SEM assinatura é 403', async () => {
+    as(U.assistant); put('finalized')
+    expect((await downloadFinal(req(), ctx)).status).toBe(403)
+  })
+  it('assinatura é imutável e quem não é revisor não consegue inseri-la', async () => {
+    const bad = await db.from('demand_signatures').insert({
+      demand_id: DEMAND, organization_id: ORG, delivery_id: uid(), signed_by: U.assistant, signature_declaration: 'x', oab_validated_at: 'now',
+    })
+    expect(bad.error?.message).toMatch(/Revisor/)
+    const ok = await db.from('demand_signatures').insert({
+      demand_id: DEMAND, organization_id: ORG, delivery_id: uid(), signed_by: U.reviewer, signature_declaration: 'x', oab_validated_at: 'now',
+    })
+    expect(ok.error).toBeNull()
+    expect((await db.from('demand_signatures').update({ signature_declaration: 'y' }).eq('demand_id', DEMAND)).error?.message).toMatch(/imutável/)
+    expect((await db.from('demand_signatures').delete().eq('demand_id', DEMAND)).error?.message).toMatch(/apagada/)
+  })
+})

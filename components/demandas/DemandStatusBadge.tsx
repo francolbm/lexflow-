@@ -49,6 +49,26 @@ const statusConfig: Record<DemandStatus, { label: string; className: string }> =
     label: 'Exclusão Solicitada',
     className: 'bg-red-600/20 text-red-300 border-red-500/30 hover:bg-red-500/30',
   },
+  in_ai_production: {
+    label: 'Em Produção IA',
+    className: 'bg-yellow-500/20 text-yellow-300 border-yellow-500/30 hover:bg-yellow-500/30',
+  },
+  in_supervision: {
+    label: 'Em Supervisão',
+    className: 'bg-orange-500/20 text-orange-300 border-orange-500/30 hover:bg-orange-500/30',
+  },
+  in_lawyer_review: {
+    label: 'Em Revisão do Advogado',
+    className: 'bg-purple-500/20 text-purple-300 border-purple-500/30 hover:bg-purple-500/30',
+  },
+  adjustments_requested: {
+    label: 'Ajustes Solicitados',
+    className: 'bg-red-500/20 text-red-300 border-red-500/30 hover:bg-red-500/30',
+  },
+  signature_checkpoint: {
+    label: 'Checkpoint de Assinatura',
+    className: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30 hover:bg-indigo-500/30',
+  },
 }
 
 export function DemandStatusBadge({ status, hasDeletionRequest, className }: StatusBadgeProps) {
