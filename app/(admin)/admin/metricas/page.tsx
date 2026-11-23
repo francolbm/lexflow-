@@ -32,10 +32,10 @@ export default async function MetricasPage() {
   const d = demands || []
   const byStatus = {
     received: d.filter(x => x.status === 'received').length,
-    triaging: d.filter(x => x.status === 'in_triage').length,
-    in_production: d.filter(x => x.status === 'in_production').length,
-    em_revisao: d.filter(x => x.status === 'delivered').length,
-    ajustes: d.filter(x => x.status === 'revision_requested').length,
+    triaging: d.filter(x => ['in_supervision', 'in_triage'].includes(x.status)).length,
+    in_production: d.filter(x => ['in_ai_production', 'in_production'].includes(x.status)).length,
+    em_revisao: d.filter(x => ['in_lawyer_review', 'signature_checkpoint', 'delivered', 'in_internal_review'].includes(x.status)).length,
+    ajustes: d.filter(x => ['adjustments_requested', 'revision_requested'].includes(x.status)).length,
     completed: d.filter(x => x.status === 'finalized').length,
   }
 
@@ -90,8 +90,8 @@ export default async function MetricasPage() {
             <div className="space-y-3">
               {[
                 { label: 'Recebido', value: byStatus.received, color: '#3b82f6', total: totalDemands ?? 1 },
-                { label: 'Em Triagem', value: byStatus.triaging, color: '#f59e0b', total: totalDemands ?? 1 },
-                { label: 'Em Produção', value: byStatus.in_production, color: '#eab308', total: totalDemands ?? 1 },
+                { label: 'Em Supervisão', value: byStatus.triaging, color: '#f59e0b', total: totalDemands ?? 1 },
+                { label: 'Em Produção IA', value: byStatus.in_production, color: '#eab308', total: totalDemands ?? 1 },
                 { label: 'Em Revisão', value: byStatus.em_revisao, color: '#a855f7', total: totalDemands ?? 1 },
                 { label: 'Ajustes', value: byStatus.ajustes, color: '#ef4444', total: totalDemands ?? 1 },
                 { label: 'Finalizados', value: byStatus.completed, color: '#10b981', total: totalDemands ?? 1 },

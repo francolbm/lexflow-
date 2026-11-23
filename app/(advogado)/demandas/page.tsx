@@ -95,7 +95,7 @@ export default async function DemandasPage({
   }
 
   const statuses: DemandStatus[] = [
-    'received', 'in_triage', 'in_production', 'delivered', 'revision_requested', 'finalized', 'deletion_requested'
+    'received', 'in_ai_production', 'in_supervision', 'in_lawyer_review', 'adjustments_requested', 'signature_checkpoint', 'finalized', 'deletion_requested'
   ]
 
   const urgencyColors: Record<string, string> = {

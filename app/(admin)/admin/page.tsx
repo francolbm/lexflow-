@@ -44,13 +44,13 @@ export default async function AdminPage({
   const allDemands = demands || []
 
   // Stats
-  const pendingCount = allDemands.filter(d => ['received', 'in_triage'].includes(d.status)).length
-  const inProductionCount = allDemands.filter(d => d.status === 'in_production').length
-  const inReviewCount = allDemands.filter(d => d.status === 'delivered').length
-  const adjustmentsCount = allDemands.filter(d => d.status === 'revision_requested').length
+  const pendingCount = allDemands.filter(d => ['received', 'in_supervision', 'in_triage'].includes(d.status)).length
+  const inProductionCount = allDemands.filter(d => ['in_ai_production', 'in_production'].includes(d.status)).length
+  const inReviewCount = allDemands.filter(d => ['in_lawyer_review', 'signature_checkpoint', 'delivered'].includes(d.status)).length
+  const adjustmentsCount = allDemands.filter(d => ['adjustments_requested', 'revision_requested'].includes(d.status)).length
   const deletionRequestedCount = allDemands.filter(d => d.status === 'deletion_requested').length
 
-  const statuses: DemandStatus[] = ['received', 'in_triage', 'in_production', 'delivered', 'revision_requested', 'finalized', 'deletion_requested']
+  const statuses: DemandStatus[] = ['received', 'in_ai_production', 'in_supervision', 'in_lawyer_review', 'adjustments_requested', 'signature_checkpoint', 'finalized', 'deletion_requested']
 
   const urgencyColors: Record<string, string> = {
     low: 'bg-gray-500/20 text-gray-400 border-0',

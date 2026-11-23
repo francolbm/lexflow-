@@ -60,9 +60,9 @@ export default async function DashboardPage() {
       .order('created_at', { ascending: false })
 
     if (demands) {
-      const inProgressStatuses = ['received', 'in_triage', 'in_production', 'revision_requested']
+      const inProgressStatuses = ['received', 'in_ai_production', 'in_supervision', 'adjustments_requested', 'in_triage', 'in_production', 'revision_requested']
       activeCount = demands.filter(d => inProgressStatuses.includes(d.status)).length
-      reviewCount = demands.filter(d => d.status === 'delivered').length
+      reviewCount = demands.filter(d => ['in_lawyer_review', 'signature_checkpoint', 'delivered'].includes(d.status)).length
 
       const now = new Date()
       const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1)

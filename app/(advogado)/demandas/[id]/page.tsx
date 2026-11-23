@@ -1,14 +1,18 @@
 import { redirect, notFound } from 'next/navigation'
 import Link from 'next/link'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { Header } from '@/components/layout/Header'
 import { StatusBadge } from '@/components/demandas/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { DemandStatus, STATUS_LABELS } from '@/lib/types'
+import { TIMELINE, timelineIndex } from '@/lib/demand-flow'
 import { CommentSection } from '@/components/demandas/CommentSection'
-import { DemandActions } from '@/components/demandas/DemandActions'
+import { OperatorPanel } from '@/components/demandas/OperatorPanel'
+import { ReviewerPanel } from '@/components/demandas/ReviewerPanel'
+import { FinalDownloadButton } from '@/components/demandas/FinalDownloadButton'
+import { DownloadFileButton } from '@/components/demandas/DownloadFileButton'
 import {
   FileText, User, Calendar, ChevronLeft,
   AlertTriangle, CheckCircle, Download
@@ -30,15 +34,17 @@ export default async function DemandaDetailPage({ params }: { params: { id: stri
   // Verify access
   const { data: membership } = await supabase
     .from('organization_members')
-    .select('organization_id, role')
+    .select('organization_id, role, is_reviewer')
     .eq('user_id', user.id)
     .eq('organization_id', demand.organization_id)
     .single()
 
   if (!membership) notFound()
 
-  // Só advogado (org role 'lawyer') pode aprovar; assistente só solicita ajustes.
-  const canApprove = membership.role === 'lawyer'
+  // v2: operador = dono/advogado/assistente do escritório; revisor = is_reviewer (só ele pede ajustes, aprova e assina).
+  const canOperate = ['admin', 'lawyer', 'assistant'].includes(membership.role as string)
+  const canReview = canOperate && !!membership.is_reviewer
+  const isFinalized = demand.status === 'finalized'
 
   // Fetch related data
   const [
@@ -55,7 +61,6 @@ export default async function DemandaDetailPage({ params }: { params: { id: stri
       .from('deliveries')
       .select('*, delivery_files(*), profiles(full_name)')
       .eq('demand_id', params.id)
-      .eq('visible_to_client', true)
       .order('created_at', { ascending: false }),
     supabase
       .from('comments')
@@ -82,12 +87,22 @@ export default async function DemandaDetailPage({ params }: { params: { id: stri
     low: 'Baixa', medium: 'Média', high: 'Alta', urgent: 'Urgente',
   }
 
-  const statusOrder: DemandStatus[] = [
-    'received', 'in_triage', 'in_production', 'delivered', 'revision_requested', 'finalized'
-  ]
-  const currentStatusIdx = statusOrder.indexOf(demand.status as DemandStatus)
+  const statusOrder = TIMELINE
+  const currentStatusIdx = timelineIndex(demand.status as DemandStatus)
 
-  const canAct = demand.status === 'delivered' || demand.status === 'revision_requested'
+  // Assinatura gravada = peça final liberada para download (Camada 3 do cerco)
+  const { data: signature } = await supabase.from('demand_signatures').select('id').eq('demand_id', params.id).maybeSingle()
+  const finalReady = isFinalized && !!signature
+
+  // Texto da última versão, para o Revisor ler a peça na revisão e no checkpoint (membership já checado acima)
+  let pieceText: string | null = null
+  if (['in_lawyer_review', 'signature_checkpoint'].includes(demand.status) && deliveries?.length) {
+    const lastFile = [...deliveries].sort((a, b) => b.version_no - a.version_no)[0]?.delivery_files?.[0]
+    if (lastFile && /\.(txt)$/i.test(lastFile.original_name || '')) {
+      const { data: blob } = await createServiceClient().storage.from(lastFile.bucket_name).download(lastFile.storage_path)
+      if (blob) pieceText = (await blob.text()).slice(0, 60000)
+    }
+  }
 
   return (
     <>
@@ -128,12 +143,15 @@ export default async function DemandaDetailPage({ params }: { params: { id: stri
                   )}
                 </div>
               </div>
-              {demand.status === 'delivered' && (
-                <div className="flex items-center gap-2 bg-purple-500/10 border border-purple-500/20 rounded-lg px-4 py-2 text-purple-300 text-sm flex-shrink-0">
-                  <AlertTriangle className="h-4 w-4" />
-                  Aguarda sua revisão
-                </div>
-              )}
+              <div className="flex flex-col items-start sm:items-end gap-2 flex-shrink-0">
+                {demand.status === 'in_lawyer_review' && canReview && (
+                  <div className="flex items-center gap-2 bg-purple-500/10 border border-purple-500/20 rounded-lg px-4 py-2 text-purple-300 text-sm">
+                    <AlertTriangle className="h-4 w-4" />
+                    Aguarda a sua revisão
+                  </div>
+                )}
+                <FinalDownloadButton demandId={demand.id} enabled={finalReady} />
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -183,7 +201,7 @@ export default async function DemandaDetailPage({ params }: { params: { id: stri
             {deliveries && deliveries.length > 0 && (
               <Card className="border-0" style={{ backgroundColor: '#112240' }}>
                 <CardHeader>
-                  <CardTitle className="text-white text-base">Minutas Entregues</CardTitle>
+                  <CardTitle className="text-white text-base">Versões da Peça</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   {/* Legal disclaimer */}
@@ -214,10 +232,7 @@ export default async function DemandaDetailPage({ params }: { params: { id: stri
                         <div key={df.id} className="flex items-center gap-2 text-sm">
                           <FileText className="h-4 w-4 text-gray-500" />
                           <span className="text-gray-300">{df.original_name}</span>
-                          <Button variant="ghost" size="sm" className="ml-auto text-gray-400 hover:text-white text-xs gap-1">
-                            <Download className="h-3.5 w-3.5" />
-                            Baixar
-                          </Button>
+                          <DownloadFileButton fileId={df.id} />
                         </div>
                       ))}
                     </div>
@@ -226,16 +241,9 @@ export default async function DemandaDetailPage({ params }: { params: { id: stri
               </Card>
             )}
 
-            {/* Actions (approve/request adjustment) */}
-            {canAct && (
-              <DemandActions
-                demandId={demand.id}
-                currentStatus={demand.status as DemandStatus}
-                orgId={demand.organization_id}
-                userId={user.id}
-                canApprove={canApprove}
-              />
-            )}
+            {/* v2: painel do Assistente (supervisão) e do Revisor (revisão + Checkpoint de Assinatura) */}
+            <OperatorPanel demandId={demand.id} status={demand.status as DemandStatus} canOperate={canOperate} />
+            <ReviewerPanel demandId={demand.id} status={demand.status as DemandStatus} canReview={canReview} pieceText={pieceText} />
 
             {/* Comments */}
             <CommentSection
