@@ -12,13 +12,16 @@ import { CommentSection } from '@/components/demandas/CommentSection'
 import { OperatorPanel } from '@/components/demandas/OperatorPanel'
 import { ReviewerPanel } from '@/components/demandas/ReviewerPanel'
 import { FinalDownloadButton } from '@/components/demandas/FinalDownloadButton'
+import { DraftPreview } from '@/components/demandas/DraftPreview'
+import { AdjustmentBanner } from '@/components/demandas/AdjustmentBanner'
+import { adjustmentBannerVersion, buildVersions, isTxt, type DeliveryRow } from '@/lib/draft-versions'
 import { DownloadFileButton } from '@/components/demandas/DownloadFileButton'
 import {
   FileText, User, Calendar, ChevronLeft,
   AlertTriangle, CheckCircle, Download
 } from 'lucide-react'
 
-export default async function DemandaDetailPage({ params }: { params: { id: string } }) {
+export default async function DemandaDetailPage({ params, searchParams }: { params: { id: string }; searchParams?: { ajuste?: string | string[] } }) {
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
 
@@ -59,7 +62,7 @@ export default async function DemandaDetailPage({ params }: { params: { id: stri
       .order('created_at', { ascending: true }),
     supabase
       .from('deliveries')
-      .select('*, delivery_files(*), profiles(full_name)')
+      .select('*, delivery_files(*), profiles!deliveries_delivered_by_fkey(full_name)')
       .eq('demand_id', params.id)
       .order('created_at', { ascending: false }),
     supabase
@@ -94,15 +97,23 @@ export default async function DemandaDetailPage({ params }: { params: { id: stri
   const { data: signature } = await supabase.from('demand_signatures').select('id').eq('demand_id', params.id).maybeSingle()
   const finalReady = isFinalized && !!signature
 
-  // Texto da última versão, para o Revisor ler a peça na revisão e no checkpoint (membership já checado acima)
-  let pieceText: string | null = null
-  if (['in_lawyer_review', 'signature_checkpoint'].includes(demand.status) && deliveries?.length) {
-    const lastFile = [...deliveries].sort((a, b) => b.version_no - a.version_no)[0]?.delivery_files?.[0]
-    if (lastFile && /\.(txt)$/i.test(lastFile.original_name || '')) {
-      const { data: blob } = await createServiceClient().storage.from(lastFile.bucket_name).download(lastFile.storage_path)
-      if (blob) pieceText = (await blob.text()).slice(0, 60000)
-    }
+  // Prévia: texto das versões .txt mais recentes (até 10) + pedidos de ajuste do revisor, para casar com as versões "Ajuste aplicado".
+  // O acesso já foi checado acima (membro do escritório); o storage é lido com a chave de serviço.
+  const texts: Record<string, string> = {}
+  if (canOperate && deliveries?.length) {
+    const svc = createServiceClient()
+    const recent = [...deliveries].sort((a, b) => b.version_no - a.version_no).slice(0, 10)
+    await Promise.all(recent.map(async (d) => {
+      const f = d.delivery_files?.[0]
+      if (!f || !isTxt(f.original_name)) return
+      const { data: blob } = await svc.storage.from(f.bucket_name).download(f.storage_path)
+      if (blob) texts[d.id] = (await blob.text()).slice(0, 60000)
+    }))
   }
+  const adjustmentRequests = (statusHistory ?? []).filter((h) => h.new_status === 'adjustments_requested').map((h) => h.notes as string).filter(Boolean)
+  const versions = canOperate ? buildVersions((deliveries ?? []) as DeliveryRow[], texts, adjustmentRequests) : []
+  const latestVersionNo = versions[0]?.versionNo ?? null
+  const bannerVersion = adjustmentBannerVersion(searchParams?.ajuste, versions)
 
   return (
     <>
@@ -113,6 +124,8 @@ export default async function DemandaDetailPage({ params }: { params: { id: stri
           <ChevronLeft className="h-4 w-4 group-hover:-translate-x-0.5 transition-transform" />
           Minhas Demandas
         </Link>
+
+        {bannerVersion && <AdjustmentBanner versionNo={bannerVersion} demandId={demand.id} />}
 
         {/* Header card */}
         <Card className="border-0 mb-6" style={{ backgroundColor: '#112240' }}>
@@ -197,53 +210,12 @@ export default async function DemandaDetailPage({ params }: { params: { id: stri
               </CardContent>
             </Card>
 
-            {/* Deliveries */}
-            {deliveries && deliveries.length > 0 && (
-              <Card className="border-0" style={{ backgroundColor: '#112240' }}>
-                <CardHeader>
-                  <CardTitle className="text-white text-base">Versões da Peça</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  {/* Legal disclaimer */}
-                  <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg px-4 py-3">
-                    <p className="text-yellow-300 text-xs leading-relaxed">
-                      <strong>Aviso Jurídico:</strong> Esta minuta atua como apoio técnico documental. A validação jurídica final é responsabilidade exclusiva do advogado.
-                    </p>
-                  </div>
-
-                  {deliveries.map((delivery) => (
-                    <div key={delivery.id} className="rounded-lg p-4" style={{ backgroundColor: '#0a192f' }}>
-                      <div className="flex items-center justify-between mb-3">
-                        <div>
-                          <span className="text-white text-sm font-medium">Versão {delivery.version_no}</span>
-                          <span className="text-gray-500 text-xs ml-3">{formatDate(delivery.created_at)}</span>
-                        </div>
-                        {delivery.approved_at && (
-                          <div className="flex items-center gap-1.5 text-green-400 text-xs">
-                            <CheckCircle className="h-3.5 w-3.5" />
-                            Aprovada
-                          </div>
-                        )}
-                      </div>
-                      {delivery.notes && (
-                        <p className="text-gray-400 text-sm mb-3">{delivery.notes}</p>
-                      )}
-                      {delivery.delivery_files?.map((df: { id: string; original_name: string }) => (
-                        <div key={df.id} className="flex items-center gap-2 text-sm">
-                          <FileText className="h-4 w-4 text-gray-500" />
-                          <span className="text-gray-300">{df.original_name}</span>
-                          <DownloadFileButton fileId={df.id} />
-                        </div>
-                      ))}
-                    </div>
-                  ))}
-                </CardContent>
-              </Card>
-            )}
+            {/* Prévia do rascunho + histórico de versões (assistente e revisor veem o mesmo conteúdo) */}
+            {canOperate && <DraftPreview versions={versions} />}
 
             {/* v2: painel do Assistente (supervisão) e do Revisor (revisão + Checkpoint de Assinatura) */}
-            <OperatorPanel demandId={demand.id} status={demand.status as DemandStatus} canOperate={canOperate} />
-            <ReviewerPanel demandId={demand.id} status={demand.status as DemandStatus} canReview={canReview} pieceText={pieceText} />
+            <OperatorPanel demandId={demand.id} status={demand.status as DemandStatus} canOperate={canOperate} isReviewer={canReview} />
+            <ReviewerPanel demandId={demand.id} status={demand.status as DemandStatus} canReview={canReview} versionNo={latestVersionNo} />
 
             {/* Comments */}
             <CommentSection

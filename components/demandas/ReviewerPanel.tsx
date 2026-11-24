@@ -14,11 +14,12 @@ interface Props {
   status: DemandStatus
   /** is_reviewer = true: só ele solicita ajustes, aprova e assina */
   canReview: boolean
-  pieceText: string | null
+  /** versão mais recente (a que será assinada) */
+  versionNo: number | null
 }
 
 // Painel do Advogado Revisor. O dono (admin) vê o painel; os botões só habilitam se ele também for revisor.
-export function ReviewerPanel({ demandId, status, canReview, pieceText }: Props) {
+export function ReviewerPanel({ demandId, status, canReview, versionNo }: Props) {
   const router = useRouter()
   const [adjusting, setAdjusting] = useState(false)
   const [notes, setNotes] = useState('')
@@ -30,8 +31,16 @@ export function ReviewerPanel({ demandId, status, canReview, pieceText }: Props)
     try {
       const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok) setError(data.error || 'Não foi possível concluir a ação.')
-      else { setAdjusting(false); setNotes(''); router.refresh() }
+      if (!res.ok) {
+        setError(data.error || 'Não foi possível concluir a ação.')
+        // pedido registrado mas a regeração falhou: a demanda já mudou de status, atualiza a tela
+        if (data.adjustmentRegistered) router.refresh()
+      } else if (kind === 'adjust' && data.versionNo) {
+        // faixa verde na página ("Ajuste aplicado: a IA gerou a vN...") — o painel some quando o status volta para Em Supervisão
+        setAdjusting(false); setNotes('')
+        router.replace(`/demandas/${demandId}?ajuste=${data.versionNo}`)
+        router.refresh()
+      } else { setAdjusting(false); setNotes(''); router.refresh() }
     } catch (e) {
       setError('Falha de conexão: ' + (e instanceof Error ? e.message : 'tente novamente'))
     }
@@ -50,13 +59,9 @@ export function ReviewerPanel({ demandId, status, canReview, pieceText }: Props)
       <CardContent className="space-y-4">
         {status === 'in_lawyer_review' && (
           <>
-            {pieceText && (
-              <div className="rounded-lg p-3 max-h-72 overflow-y-auto" style={{ backgroundColor: '#0a192f' }}>
-                <p className="text-gray-500 text-xs uppercase tracking-wide mb-2">Peça em revisão</p>
-                <div className="text-gray-300 text-xs leading-relaxed whitespace-pre-wrap">{pieceText}</div>
-              </div>
-            )}
-            {!canReview && <p className="text-yellow-300 text-xs">Somente o Advogado Revisor pode pedir ajustes ou aprovar para assinatura.</p>}
+            {canReview
+              ? <p className="text-gray-300 text-sm" data-reviewer-intro>Você é o Revisor desta demanda. Leia a peça acima e decida: aprovar ou solicitar ajustes.</p>
+              : <p className="text-yellow-300 text-xs">Somente o Advogado Revisor pode pedir ajustes ou aprovar para assinatura.</p>}
             {error && <div className="bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2 text-red-400 text-sm">{error}</div>}
 
             {adjusting ? (
@@ -90,7 +95,7 @@ export function ReviewerPanel({ demandId, status, canReview, pieceText }: Props)
         )}
 
         {status === 'signature_checkpoint' && (
-          <SignatureCheckpoint demandId={demandId} canSign={canReview} pieceText={pieceText} />
+          <SignatureCheckpoint demandId={demandId} canSign={canReview} versionNo={versionNo} />
         )}
       </CardContent>
     </Card>

@@ -10,12 +10,12 @@ interface Props {
   demandId: string
   /** só o Advogado Revisor assina */
   canSign: boolean
-  /** texto da peça (última versão) para o revisor ler no checkpoint */
-  pieceText: string | null
+  /** número da versão (a mais recente) que será assinada; a peça fica na prévia acima */
+  versionNo: number | null
 }
 
 // Checkpoint de Assinatura (cerco jurídico): OAB validada + declaração expressa. Só então "Assinar e Finalizar".
-export function SignatureCheckpoint({ demandId, canSign, pieceText }: Props) {
+export function SignatureCheckpoint({ demandId, canSign, versionNo }: Props) {
   const router = useRouter()
   const [accepted, setAccepted] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -34,11 +34,12 @@ export function SignatureCheckpoint({ demandId, canSign, pieceText }: Props) {
 
   return (
     <div className="space-y-4" data-checkpoint>
-      {pieceText && (
-        <div className="rounded-lg p-3 max-h-72 overflow-y-auto" style={{ backgroundColor: '#0a192f' }}>
-          <p className="text-gray-500 text-xs uppercase tracking-wide mb-2">Peça a ser assinada</p>
-          <div className="text-gray-300 text-xs leading-relaxed whitespace-pre-wrap">{pieceText}</div>
-        </div>
+      {versionNo != null && (
+        <p className="flex flex-wrap items-center gap-2 text-gray-300 text-sm" data-signing-version>
+          Você está assinando a
+          <span className="px-2.5 py-1 rounded-md text-xs font-bold tracking-wider" style={{ backgroundColor: '#d4af37', color: '#060f1e' }}>VERSÃO {versionNo}</span>
+          (a peça completa está na prévia acima).
+        </p>
       )}
 
       <div className="flex flex-wrap gap-4 text-sm" data-checkpoint-bar>

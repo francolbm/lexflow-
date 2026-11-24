@@ -5,22 +5,26 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import type { DemandStatus } from '@/lib/types'
-import { Loader2, Sparkles, Upload, Send, ShieldAlert } from 'lucide-react'
+import { ConfirmRedoDialog } from './ConfirmRedoDialog'
+import { Loader2, Sparkles, Upload, Send, ShieldAlert, RotateCcw } from 'lucide-react'
 
 interface Props {
   demandId: string
   status: DemandStatus
   /** dono, advogado ou assistente do escritório */
   canOperate: boolean
+  /** quem é revisor não precisa deste painel quando a peça está com o revisor (ele tem o painel de revisão) */
+  isReviewer?: boolean
 }
 
 // Painel do Assistente do Escritório: opera a IA, supervisiona o rascunho e encaminha ao Revisor.
-export function OperatorPanel({ demandId, status, canOperate }: Props) {
+export function OperatorPanel({ demandId, status, canOperate, isReviewer = false }: Props) {
   const router = useRouter()
   const fileRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState<null | 'generate' | 'upload' | 'forward'>(null)
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
+  const [confirmingRedo, setConfirmingRedo] = useState(false)
 
   async function call(kind: 'generate' | 'forward', url: string, body?: Record<string, unknown>) {
     setBusy(kind); setError(''); setInfo('')
@@ -79,10 +83,10 @@ export function OperatorPanel({ demandId, status, canOperate }: Props) {
           {busy === 'upload' ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Upload className="h-4 w-4 mr-2" />}
           Ajustar rascunho (enviar versão editada)
         </Button>
-        <Button onClick={() => call('generate', '/api/ai/generate-draft', { demandId })} disabled={disabled} variant="outline"
+        <Button onClick={() => setConfirmingRedo(true)} disabled={disabled} variant="outline" data-redo-button
           className="w-full border-yellow-500/40 text-yellow-300 hover:bg-yellow-500/10">
-          {generating ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Sparkles className="h-4 w-4 mr-2" />}
-          Gerar novo rascunho IA
+          {generating ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <RotateCcw className="h-4 w-4 mr-2" />}
+          Refazer do zero
         </Button>
         <Button onClick={() => call('forward', `/api/demands/${demandId}/forward-to-reviewer`)} disabled={disabled} className="w-full gold-btn font-semibold">
           {busy === 'forward' ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Send className="h-4 w-4 mr-2" />}
@@ -110,7 +114,13 @@ export function OperatorPanel({ demandId, status, canOperate }: Props) {
     body = <p className="text-gray-500 text-sm">Sem ações disponíveis neste status.</p>
   }
 
+  // Peça com o revisor e quem está logado é o próprio revisor: o painel de revisão cuida disso (evita o aviso "você será avisado...")
+  if (isReviewer && (status === 'in_lawyer_review' || status === 'signature_checkpoint')) return null
+
   return (
+    <>
+    <ConfirmRedoDialog open={confirmingRedo} onCancel={() => setConfirmingRedo(false)}
+      onConfirm={() => { setConfirmingRedo(false); call('generate', '/api/ai/generate-draft', { demandId }) }} />
     <Card className="border-0" style={{ backgroundColor: '#112240' }} data-panel="operator">
       <CardHeader><CardTitle className="text-white text-base">Supervisão da Peça</CardTitle></CardHeader>
       <CardContent className="space-y-3">
@@ -121,5 +131,6 @@ export function OperatorPanel({ demandId, status, canOperate }: Props) {
         {body}
       </CardContent>
     </Card>
+    </>
   )
 }

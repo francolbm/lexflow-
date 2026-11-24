@@ -49,7 +49,7 @@ export default async function AdminDemandDetailPage({ params }: { params: { id: 
       .order('created_at', { ascending: true }),
     supabase
       .from('deliveries')
-      .select('*, delivery_files(*), profiles(full_name)')
+      .select('*, delivery_files(*), profiles!deliveries_delivered_by_fkey(full_name)')
       .eq('demand_id', params.id)
       .order('created_at', { ascending: false }),
     supabase
