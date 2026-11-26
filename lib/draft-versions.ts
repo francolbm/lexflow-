@@ -31,6 +31,8 @@ export interface PreviewVersion {
   text: string | null
   /** pedido de ajuste do revisor que originou esta versão (só origin = ajuste_ia) */
   adjustmentRequest: string | null
+  /** valores/percentuais do pedido de ajuste que não aparecem nesta versão (lib/ai/requested-values) */
+  missingRequested: string[]
 }
 
 /** Rascunho da IA que aplicou um pedido de ajuste (notes gravadas por lib/ai/produce.ts). */
@@ -45,8 +47,11 @@ export const isTxt = (name: string | null | undefined) => /\.txt$/i.test(name ??
  * Monta a lista da prévia, da mais nova para a mais antiga.
  * `texts` = texto já baixado por id da versão. `adjustmentRequests` = pedidos do revisor em ordem cronológica
  * (histórico: "→ Ajustes Solicitados"); o k-ésimo pedido casa com a k-ésima versão de ajuste.
+ * `missing` = itens do pedido ausentes, por id da versão (audit_logs).
  */
-export function buildVersions(rows: DeliveryRow[], texts: Record<string, string>, adjustmentRequests: string[] = []): PreviewVersion[] {
+export function buildVersions(
+  rows: DeliveryRow[], texts: Record<string, string>, adjustmentRequests: string[] = [], missing: Record<string, string[]> = {},
+): PreviewVersion[] {
   const asc = [...rows].sort((a, b) => a.version_no - b.version_no)
   let adjustmentIdx = 0
   const out = asc.map((r): PreviewVersion => {
@@ -58,6 +63,7 @@ export function buildVersions(rows: DeliveryRow[], texts: Record<string, string>
       fileId: file?.id ?? null, fileName: file?.original_name ?? null,
       text: texts[r.id] ?? null,
       adjustmentRequest: origin === 'ajuste_ia' ? (adjustmentRequests[adjustmentIdx++] ?? null) : null,
+      missingRequested: missing[r.id] ?? [],
     }
   })
   return out.reverse()

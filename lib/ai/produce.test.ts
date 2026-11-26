@@ -81,6 +81,18 @@ describe('geração grava a peça limpa e registra no audit_log', () => {
     expect(Object.entries(db.files).find(([path]) => path.endsWith('2-rascunho-ia.txt'))![1]).toBe(r.text)
     expect(audit(db, 'ai_apply_adjustment')).toMatchObject({ ai_notes_stripped: true, ai_notes_removed: ['[NOTA AO REVISOR: sem fechamento'] })
   })
+  it('ajuste que não traz um item do pedido registra no audit_log, sem mexer na peça', async () => {
+    const { db, demandId } = seed()
+    db.rows('demands')[0].adjustment_notes = 'Causa de R$ 38.500,00 com INPC de 5,2%'
+    ai.text = 'PEÇA 1'; ai.truncated = false
+    await produceInitialDraft(db as never, demandId, uid())
+    expect(audit(db, 'ai_generate_draft')).not.toHaveProperty('requested_values_missing')
+
+    ai.text = 'INPC de 5,2%. Valor da causa: R$ 36.100,00.'
+    const r = await produceAdjustment(db as never, demandId, uid())
+    expect(r.text).toBe(ai.text)
+    expect(audit(db, 'ai_apply_adjustment').requested_values_missing).toEqual(['R$ 38.500,00'])
+  })
   it('resposta só com nota não salva versão', async () => {
     const { db, demandId } = seed()
     ai.text = '[NOTA AO REVISOR: nada a fazer]'; ai.truncated = false

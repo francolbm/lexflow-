@@ -111,7 +111,18 @@ export default async function DemandaDetailPage({ params, searchParams }: { para
     }))
   }
   const adjustmentRequests = (statusHistory ?? []).filter((h) => h.new_status === 'adjustments_requested').map((h) => h.notes as string).filter(Boolean)
-  const versions = canOperate ? buildVersions((deliveries ?? []) as DeliveryRow[], texts, adjustmentRequests) : []
+  // Aviso ao revisor: itens do pedido de ajuste ausentes na versão (gravados no audit_log; lidos com a chave de serviço)
+  const missingRequested: Record<string, string[]> = {}
+  if (canOperate && deliveries?.length) {
+    const { data: logs } = await createServiceClient().from('audit_logs').select('entity_id, new_data')
+      .eq('organization_id', demand.organization_id).eq('action', 'ai_apply_adjustment')
+      .in('entity_id', deliveries.map((d) => d.id))
+    for (const log of logs ?? []) {
+      const items = (log.new_data as { requested_values_missing?: string[] } | null)?.requested_values_missing
+      if (items?.length) missingRequested[log.entity_id as string] = items
+    }
+  }
+  const versions = canOperate ? buildVersions((deliveries ?? []) as DeliveryRow[], texts, adjustmentRequests, missingRequested) : []
   const latestVersionNo = versions[0]?.versionNo ?? null
   const bannerVersion = adjustmentBannerVersion(searchParams?.ajuste, versions)
 

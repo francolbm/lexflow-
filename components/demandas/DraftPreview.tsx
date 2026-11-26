@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ORIGIN_LABELS, isTxt, pickVersion, type PreviewVersion } from '@/lib/draft-versions'
-import { Download, FileText, MessageSquareWarning } from 'lucide-react'
+import { AlertTriangle, Download, FileText, MessageSquareWarning } from 'lucide-react'
 
 interface Props {
   versions: PreviewVersion[]   // da mais nova para a mais antiga (lib/draft-versions.buildVersions)
@@ -63,6 +63,15 @@ export function DraftPreview({ versions, emptyHint }: Props) {
               <p className="text-yellow-300 text-xs font-semibold uppercase tracking-wide mb-1">Pedido de ajuste do revisor</p>
               <p className="text-yellow-100/90 text-sm whitespace-pre-wrap">{shown.adjustmentRequest}</p>
             </div>
+          </div>
+        )}
+
+        {shown.missingRequested.length > 0 && (
+          <div className="flex items-start gap-2 rounded-lg border border-orange-500/40 bg-orange-500/10 p-3" role="alert" data-missing-requested>
+            <AlertTriangle className="h-4 w-4 text-orange-300 flex-shrink-0 mt-0.5" />
+            <p className="text-orange-100 text-sm">
+              Citado no seu pedido e não encontrado na versão {shown.versionNo}: {shown.missingRequested.join('; ')}. Confira antes de aprovar.
+            </p>
           </div>
         )}
 

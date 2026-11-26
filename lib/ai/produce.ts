@@ -2,6 +2,7 @@
 // Extraído das rotas /api/ai/* para servir ao assistente do escritório (v2) e ao Modo Suporte.
 import { generateWithClaudeDetailed, TRUNCATION_NOTICE } from '@/lib/ai/claude'
 import { extractSupportFilesText } from '@/lib/ai/extract-text'
+import { findMissingRequested } from '@/lib/ai/requested-values'
 import type { createServiceClient } from '@/lib/supabase/server'
 
 type Db = ReturnType<typeof createServiceClient>
@@ -321,8 +322,13 @@ Agora devolva a minuta completa, com o ajuste integralmente aplicado conforme pr
   const ai = await generateWithClaudeDetailed(ADJUST_SYSTEM_PROMPT, userPrompt)
   const { text, auditExtra } = finalizeAiText(ai)
   const versionNo = last.version_no + 1
+  // aviso ao revisor (aparece na prévia, nunca na peça): o que o pedido citou e a versão não trouxe
+  const missing = findMissingRequested(demand.adjustment_notes, text)
   const deliveryId = await saveVersion(db, demand, userId, versionNo, text, ai.truncated,
     'Ajuste aplicado por IA — aguardando supervisão do assistente',
-    { action: 'ai_apply_adjustment', previous: { previous_version: last.version_no }, extra: auditExtra })
+    {
+      action: 'ai_apply_adjustment', previous: { previous_version: last.version_no },
+      extra: { ...auditExtra, ...(missing.length ? { requested_values_missing: missing } : {}) },
+    })
   return { deliveryId, versionNo, text, truncated: ai.truncated }
 }

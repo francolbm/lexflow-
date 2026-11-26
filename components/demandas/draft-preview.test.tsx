@@ -43,6 +43,14 @@ describe('DraftPreview', () => {
     const only4 = renderToStaticMarkup(<DraftPreview versions={versions.filter((v) => v.versionNo === 4)} />)
     expect(text(only4)).toContain('Pedido de ajuste do revisor'); expect(text(only4)).toContain('Corrigir o valor da causa para R$ 18.500,00')
   })
+  it('aviso de item do pedido ausente: só na versão que tem a pendência', () => {
+    const v = buildVersions([row(1), row(2, { notes: 'Ajuste aplicado por IA' })], {}, ['pedido'], { d2: ['R$ 38.500,00', '5,2%'] })
+    const h = renderToStaticMarkup(<DraftPreview versions={v} />)
+    expect(h).toContain('data-missing-requested'); expect(h).toContain('role="alert"')
+    expect(text(h)).toContain('Citado no seu pedido e não encontrado na versão 2')
+    expect(text(h)).toContain('R$ 38.500,00; 5,2%'); expect(text(h)).toContain('Confira antes de aprovar.')
+    expect(html).not.toContain('data-missing-requested')
+  })
   it('fallback sem prévia (PDF/DOCX ou texto não carregado): avisa e oferece o download', () => {
     const pdf = buildVersions([row(1, { delivery_files: [{ id: 'fp', original_name: 'peca.pdf' }] })], {})
     const h = renderToStaticMarkup(<DraftPreview versions={pdf} />)
