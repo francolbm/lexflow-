@@ -20,6 +20,15 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Pendências de ambiente (PennaJus)
+
+- [ ] **Instalar o `jq`** (Windows: `choco install jq` em um terminal como administrador, ou baixar o binário em
+  <https://jqlang.org/download/>). É requisito da skill `git-guardrails-claude-code`.
+  - A skill está instalada, mas **desativada**: nenhum hook está configurado, e instalar o `jq` não a ativa.
+  - Sem o `jq`, o hook dela **deixaria passar** os comandos que deveria bloquear.
+  - Antes de ativar: o hook bloqueia **todo** `git push` feito pelo Claude Code, inclusive os autorizados.
+    Ajustar a lista de comandos bloqueados e testar.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

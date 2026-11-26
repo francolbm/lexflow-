@@ -26,15 +26,19 @@ Para desativar uma, remova a pasta dela.
 - **Fluxo de trabalho:** `diagnosing-bugs`, `tdd`, `codebase-design`, `domain-modeling`,
   `improve-codebase-architecture`, `writing-for-agents`, `handoff`, `claude-handoff` (em desenvolvimento no
   repositório de origem; abre um agente em segundo plano)
-- **Planejamento:** `to-spec`, `to-tickets`, `wayfinder` (pedem antes um `/setup-matt-pocock-skills`, não instalado)
+- **Planejamento:** `to-spec`, `to-tickets` (exigem rodar antes `/setup-matt-pocock-skills`, que ainda **não foi
+  executada**). Ao rodar, escolher o tracker **Local markdown**: o padrão proposto por ela é GitHub Issues,
+  o que publicaria conteúdo fora do projeto.
+- `improve-codebase-architecture` cita uma skill `grilling`, não instalada: essa etapa não funciona.
 
 ### Não executar sem pedido explícito
 
-- `git-guardrails-claude-code`: o hook bloqueia **todo** `git push`, inclusive o autorizado. Ele depende de `jq`,
-  que não está instalado nesta máquina: sem `jq`, o hook **deixa tudo passar**.
-- `setup-pre-commit`: adiciona Husky e Prettier a todos os arquivos, com estilo diferente do usado no projeto.
+- `git-guardrails-claude-code`: instalada e **DESATIVADA** (nenhum hook configurado). Ver "Pendências" no `README.md`.
 
 ### Deixadas de fora (26/11/2026)
+
+- `setup-pre-commit`: reformataria o projeto com um estilo diferente do nosso.
+- `wayfinder`: depende de `grilling`, `research` e `prototype` e manda fazer push de branches.
 
 - `deploy-to-vercel`: usa `git add .` e tem um modo de deploy temporário que não pede aprovação.
 - `code-review` (mattpocock): mesmo nome do `/code-review` nativo.
