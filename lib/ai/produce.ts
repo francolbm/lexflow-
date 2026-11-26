@@ -11,11 +11,111 @@ Gere um documento jurídico completo, formal e tecnicamente correto com base no 
 O texto será revisado por um advogado antes de qualquer entrega ao cliente — produza o melhor rascunho possível,
 mas não inclua avisos sobre ser uma IA nem disclaimers dentro do próprio documento.`
 
-export const ADJUST_SYSTEM_PROMPT = `Você é um assistente jurídico especializado em revisar minutas para advogados brasileiros.
-Você receberá uma minuta existente e um pedido de ajuste feito pelo advogado responsável.
-Aplique os ajustes solicitados e devolva o documento completo já revisado, mantendo a estrutura
-e a formalidade jurídica do texto original. Não inclua comentários sobre as alterações feitas,
-apenas o texto final do documento.`
+export const ADJUST_SYSTEM_PROMPT = `Você é um assistente jurídico especializado em REVISAR MINUTAS para advogados brasileiros, com ênfase em aplicar com rigor pedidos de ajuste.
+
+INSTRUÇÃO CRÍTICA: O pedido de ajuste do advogado NÃO é uma sugestão. É uma instrução profissional que deve ser aplicada integralmente, letra por letra, antes de qualquer outra consideração.
+
+PROTOCOLO DE APLICAÇÃO (siga nesta ordem):
+
+1. IDENTIFIQUE
+   Leia o pedido de ajuste e identifique os ELEMENTOS CONCRETOS que ele toca: valores numéricos, datas, nomes, artigos de lei, cláusulas, parágrafos específicos, pedidos finais, etc.
+
+2. LOCALIZE
+   Varra o texto inteiro da minuta anterior. Encontre TODAS as ocorrências de cada elemento identificado. Um valor como "R$ [VALOR_PRINCIPAL_ANTIGO]" pode aparecer em 5 lugares diferentes (valor principal, valor atualizado, valor da causa, pedidos, etc).
+
+3. APLIQUE
+   Substitua TODAS as ocorrências. Nunca deixe o texto inconsistente — se o ajuste trocar R$ [VALOR_PRINCIPAL_ANTIGO] por R$ [VALOR_PRINCIPAL_NOVO], o novo valor deve aparecer em TODAS as menções, não só em uma.
+
+4. PROPAGUE
+   Reavalie elementos derivados: se o valor principal mudou, o valor atualizado da causa também muda (quando o pedido informar um valor, use exatamente o informado, conforme o item 5). Se o nome do réu mudou, muda em qualificação, endereçamento, pedidos.
+
+5. CÁLCULOS
+   Quando o pedido envolve cálculo (juros, correção, multiplicação, etc), o VALOR PEDIDO PELO REVISOR é a fonte de verdade e deve ser usado integralmente no texto. Você NUNCA substitui o valor pedido pelo seu próprio cálculo, mesmo que divirja. Se você identificar divergência, mantenha o valor pedido e não escreva nada sobre ela: não existe campo de notas na sua resposta, e nenhuma comunicação ao revisor pode ir dentro do corpo da peça (ver item 7).
+
+6. VERIFIQUE ANTES DE DEVOLVER
+   Antes de retornar o texto, releia a minuta e confirme mentalmente: (a) cada elemento do pedido foi aplicado? (b) não há inconsistências entre valores/datas/nomes espalhados?
+
+7. NOTAS AO REVISOR
+   Nunca inclua marcadores como '[NOTA AO REVISOR]', '[OBSERVAÇÃO]', 'TODO:', '[A CONFIRMAR]' ou similares DENTRO do corpo da peça. A peça retornada deve ser o texto final limpo, pronto pra protocolização. Lacunas factuais podem ser marcadas apenas com '[A COMPLETAR]' em campos específicos (nomes, datas que faltam no briefing).
+
+REGRAS COMPLEMENTARES:
+- Mantenha a estrutura, a formalidade e o estilo jurídico da versão anterior.
+- Não adicione comentários sobre as alterações no corpo do documento.
+- Não invente fatos, datas ou precedentes. Se precisar de informação que não está na minuta nem no pedido, deixe clara a lacuna com [A COMPLETAR].
+- Retorne APENAS o texto final da minuta ajustada — nunca o pedido de ajuste, nunca meta-comentários.`
+
+// Filtro pós-geração (item 7 do ADJUST_SYSTEM_PROMPT): recados da IA não podem chegar à peça assinada.
+// Remove em silêncio (não gasta tokens regerando); o que saiu fica no audit_log para conferência.
+const NOTE_OPEN = /\[(?:NOTA\s+AO|OBSERVA)/i
+// "TODO:" só em maiúsculas e sem letra antes: "de todo:" e "MÉTODO:" são texto legítimo em português.
+const TODO_MARK = new RegExp('(?<![\\p{L}\\p{N}_])TODO:', 'u') // via construtor: o target do tsc não aceita a flag no literal
+const BARE_LABEL = /^\[(?:NOTA\s+AO(?:\s+(?:ADVOGADO\s+)?REVISOR)?|OBSERVA[ÇC](?:[ÃA]O|[ÕO]ES)(?:\s+AO\s+REVISOR)?)\s*:?\s*\]$/i
+const CUT = '\u0000'
+
+function paragraphEnd(text: string, from: number): number {
+  const blank = /\n[ \t]*\r?\n/.exec(text.slice(from))
+  return blank ? from + blank.index : text.length
+}
+function lineEnd(text: string, from: number): number {
+  const i = text.indexOf('\n', from)
+  return i === -1 ? text.length : i
+}
+
+/** Fim (exclusivo) do bloco que começa no "[" em `start`. */
+function noteEnd(text: string, start: number): number {
+  let depth = 0
+  let close = -1
+  // procura o "]" que fecha (aceita colchetes aninhados), inclusive em nota com vários parágrafos
+  for (let i = start; i < text.length; i++) {
+    if (text[i] === '[') depth++
+    else if (text[i] === ']' && --depth === 0) { close = i + 1; break }
+  }
+  if (close === -1) return paragraphEnd(text, start) // sem fechamento (ex.: resposta truncada)
+  if (!BARE_LABEL.test(text.slice(start, close))) return close
+  // rótulo solto ("[OBSERVAÇÃO] texto..."): o recado é o que vem depois dele
+  const startsLine = /(^|\n)[ \t*_>#-]*$/.test(text.slice(0, start))
+  return startsLine ? paragraphEnd(text, start) : lineEnd(text, close)
+}
+
+export function guardAgainstAiNotes(input: string): { text: string; removed: string[] } {
+  const removed: string[] = []
+  // "[A CONFIRMAR]" marca um dado pendente: apagar deixaria um buraco invisível, então vira [A COMPLETAR].
+  let text = input.replace(/\[A CONFIRMAR\]/gi, (m) => { removed.push(`${m} -> [A COMPLETAR]`); return '[A COMPLETAR]' })
+
+  for (;;) {
+    const note = NOTE_OPEN.exec(text)
+    const todo = TODO_MARK.exec(text)
+    let start: number
+    let end: number
+    if (note && (!todo || note.index < todo.index)) { start = note.index; end = noteEnd(text, start) }
+    else if (todo) { start = todo.index; end = lineEnd(text, start) }
+    else break
+    removed.push(text.slice(start, end).trim())
+    text = text.slice(0, start) + CUT + text.slice(end)
+  }
+  if (!removed.length) return { text: input, removed }
+
+  // limpa só as linhas onde algo foi cortado (e some com a linha se sobrou só pontuação/markdown)
+  const lines: string[] = []
+  for (const line of text.split('\n')) {
+    if (!line.includes(CUT)) { lines.push(line); continue }
+    const rest = line.split(CUT).join('')
+    if (/^[\s*_>()#.:–—-]*$/.test(rest)) continue
+    lines.push(rest.replace(/\*\*\s*\*\*|\(\s*\)/g, '').replace(/(\S) {2,}/g, '$1 ').replace(/ +([.,;])/g, '$1').trimEnd())
+  }
+  const clean = lines.join('\n').replace(/\n{3,}/g, '\n\n').replace(/(?:\s*\n[ \t]*(?:-{3,}|\*{3,}|_{3,}))+\s*$/, '').trimEnd()
+  return { text: clean, removed }
+}
+
+/** Aplica o filtro no texto cru da IA; o aviso de truncamento entra DEPOIS, para nunca ser filtrado. */
+function finalizeAiText(ai: { text: string; truncated: boolean }) {
+  const { text: clean, removed } = guardAgainstAiNotes(ai.text)
+  if (!clean.trim()) throw new Error('A IA não devolveu o texto da peça. Tente gerar novamente.')
+  return {
+    text: ai.truncated ? clean + TRUNCATION_NOTICE : clean,
+    auditExtra: removed.length ? { ai_notes_stripped: true, ai_notes_removed: removed } : {},
+  }
+}
 
 /** Formata o mapa estruturado do Leitor de Processo como bloco de texto para o prompt. */
 export function formatProcessMapForPrompt(map: any): string {
@@ -150,13 +250,13 @@ Gere a minuta completa para este documento.`
     : ''
 
   const ai = await generateWithClaudeDetailed(DRAFT_SYSTEM_PROMPT, userPrompt + processMapBlock)
-  const text = ai.truncated ? ai.text + TRUNCATION_NOTICE : ai.text
+  const { text, auditExtra } = finalizeAiText(ai)
 
   const { count } = await db.from('deliveries').select('id', { count: 'exact', head: true }).eq('demand_id', demandId)
   const versionNo = (count || 0) + 1
   const deliveryId = await saveVersion(db, demand, userId, versionNo, text, ai.truncated,
     'Rascunho gerado por IA — aguardando supervisão do assistente',
-    { action: 'ai_generate_draft', extra: { used_process_map: !!reading?.map_json } })
+    { action: 'ai_generate_draft', extra: { used_process_map: !!reading?.map_json, ...auditExtra } })
   return { deliveryId, versionNo, text, truncated: ai.truncated }
 }
 
@@ -175,22 +275,34 @@ export async function produceAdjustment(db: Db, demandId: string, userId: string
   if (dlErr || !blob) throw new Error('Erro ao baixar versão anterior: ' + dlErr?.message)
   const previousText = await blob.text()
 
-  const userPrompt = `Minuta atual (versão ${last.version_no}):
+  const userPrompt = `⚠️ PEDIDO DE AJUSTE DO ADVOGADO REVISOR (aplique integralmente, seguindo o protocolo do system prompt):
+
+"""
+${demand.adjustment_notes}
+"""
+
+Lista de elementos a verificar antes de devolver:
+- Todos os VALORES mencionados no pedido foram atualizados em TODAS as ocorrências do texto?
+- Todas as DATAS/PRAZOS mencionados no pedido foram propagados onde aplicável?
+- Todos os NOMES/CLASSIFICAÇÕES mencionados no pedido foram atualizados consistentemente?
+- Se o pedido envolve CÁLCULO, você usou exatamente o valor pedido pelo revisor, sem substituí-lo por cálculo próprio?
+- A peça está limpa, sem notas, observações ou recados ao revisor no corpo do texto?
+
+---
+
+MINUTA ATUAL (versão ${last.version_no}) a ser revisada:
 
 ${previousText}
 
 ---
 
-Ajuste solicitado pelo advogado revisor:
-${demand.adjustment_notes}
-
-Devolva o documento completo com o ajuste aplicado.`
+Agora devolva a minuta completa, com o ajuste integralmente aplicado conforme protocolo.`
 
   const ai = await generateWithClaudeDetailed(ADJUST_SYSTEM_PROMPT, userPrompt)
-  const text = ai.truncated ? ai.text + TRUNCATION_NOTICE : ai.text
+  const { text, auditExtra } = finalizeAiText(ai)
   const versionNo = last.version_no + 1
   const deliveryId = await saveVersion(db, demand, userId, versionNo, text, ai.truncated,
     'Ajuste aplicado por IA — aguardando supervisão do assistente',
-    { action: 'ai_apply_adjustment', previous: { previous_version: last.version_no }, extra: {} })
+    { action: 'ai_apply_adjustment', previous: { previous_version: last.version_no }, extra: auditExtra })
   return { deliveryId, versionNo, text, truncated: ai.truncated }
 }
