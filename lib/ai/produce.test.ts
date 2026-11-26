@@ -22,13 +22,13 @@ describe('ADJUST_SYSTEM_PROMPT', () => {
     expect(ADJUST_SYSTEM_PROMPT).toContain('VALOR PEDIDO PELO REVISOR é a fonte de verdade')
     expect(ADJUST_SYSTEM_PROMPT).toContain('7. NOTAS AO REVISOR')
   })
-  it('regra 8-bis: percentual prevalece, sem derivar por diferença e sem percentual de exemplo', () => {
-    expect(ADJUST_SYSTEM_PROMPT).toContain('8. FIDELIDADE A PERCENTUAIS, TAXAS E ÍNDICES')
-    expect(ADJUST_SYSTEM_PROMPT).toContain('aplique o item 8(c)')
+  it('regra 8-bis (enxuta): percentual prevalece, sem derivar por diferença e sem percentual de exemplo', () => {
+    expect(ADJUST_SYSTEM_PROMPT).toContain('8. PERCENTUAIS E VALORES PEDIDOS PELO REVISOR')
+    expect(ADJUST_SYSTEM_PROMPT).toContain('aplique a exceção do item 8')
     expect(ADJUST_SYSTEM_PROMPT).toContain('EXCEÇÃO À REGRA 5')
-    expect(ADJUST_SYSTEM_PROMPT).toMatch(/NUNCA obtenha uma rubrica ou um percentual por diferença/)
+    expect(ADJUST_SYSTEM_PROMPT).toMatch(/NUNCA obtenha uma\s+rubrica ou um percentual por diferença/)
     expect(ADJUST_SYSTEM_PROMPT).not.toMatch(/\d\s*%/)
-    expect(ADJUST_SYSTEM_PROMPT.indexOf('8. FIDELIDADE')).toBeLessThan(ADJUST_SYSTEM_PROMPT.indexOf('REGRAS COMPLEMENTARES'))
+    expect(ADJUST_SYSTEM_PROMPT.indexOf('8. PERCENTUAIS')).toBeLessThan(ADJUST_SYSTEM_PROMPT.indexOf('REGRAS COMPLEMENTARES'))
   })
 })
 

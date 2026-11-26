@@ -8,11 +8,13 @@ describe('generateWithClaudeDetailed', () => {
   beforeEach(() => { process.env.ANTHROPIC_API_KEY = 'k'; delete process.env.AI_MOCK })
   afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
-  it('pede 6000 tokens de saída à API', async () => {
+  it('pede 16000 tokens de saída à API, com raciocínio adaptativo explícito', async () => {
     const f = reply({ stop_reason: 'end_turn' }); vi.stubGlobal('fetch', f)
+    vi.spyOn(console, 'info').mockImplementation(() => {})
     await generateWithClaudeDetailed('sys', 'user')
     const body = JSON.parse((f.mock.calls[0] as unknown as [string, { body: string }])[1].body)
-    expect(body.max_tokens).toBe(6000); expect(MAX_OUTPUT_TOKENS).toBe(6000)
+    expect(body.max_tokens).toBe(16000); expect(MAX_OUTPUT_TOKENS).toBe(16000)
+    expect(body.thinking).toEqual({ type: 'adaptive' })
   })
   it('stop_reason max_tokens -> truncated true', async () => {
     vi.stubGlobal('fetch', reply({ stop_reason: 'max_tokens' })); vi.spyOn(console, 'warn').mockImplementation(() => {})

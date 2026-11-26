@@ -42,7 +42,9 @@ function draftSimulado(userPrompt: string): string {
   ].join('\n')
 }
 
-export const MAX_OUTPUT_TOKENS = 6000
+// Teto de saída: soma o raciocínio do modelo (que não aparece no texto) e a peça. Com 6000, o raciocínio
+// consumia parte do teto e as minutas saíam cortadas. É teto: a cobrança é pelo que for usado.
+export const MAX_OUTPUT_TOKENS = 16000
 
 export const TRUNCATION_NOTICE =
   '\n\n[⚠️ TEXTO TRUNCADO - documento gerado excedeu limite de tokens. ' +
@@ -78,6 +80,7 @@ export async function generateWithClaudeDetailed(systemPrompt: string, userPromp
     body: JSON.stringify({
       model: MODEL,
       max_tokens: MAX_OUTPUT_TOKENS,
+      thinking: { type: 'adaptive' }, // já era o padrão do Sonnet 5 sem o parâmetro; fica explícito
       system: systemPrompt,
       messages: [{ role: 'user', content: userPrompt }],
     }),
@@ -89,6 +92,8 @@ export async function generateWithClaudeDetailed(systemPrompt: string, userPromp
   }
 
   const data = await response.json()
+  // só contagens (nunca o conteúdo): mostra quanto do teto foi consumido
+  console.info('[ai] consumo', JSON.stringify({ stop_reason: data.stop_reason, usage: data.usage }))
   const textBlock = data.content?.find((block: { type: string }) => block.type === 'text')
   if (!textBlock?.text) {
     throw new Error('Resposta da IA sem conteúdo de texto')
