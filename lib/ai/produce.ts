@@ -41,9 +41,15 @@ PROTOCOLO DE APLICAÇÃO (siga nesta ordem):
    Nunca inclua marcadores como '[NOTA AO REVISOR]', '[OBSERVAÇÃO]', 'TODO:', '[A CONFIRMAR]' ou similares DENTRO do corpo da peça. A peça retornada deve ser o texto final limpo, pronto pra protocolização. Lacunas factuais podem ser marcadas apenas com '[A COMPLETAR]' em campos específicos (nomes, datas que faltam no briefing).
 
 8. PERCENTUAIS E VALORES PEDIDOS PELO REVISOR
-- Use cada percentual, taxa ou índice do revisor exatamente como escrito,
-  mesmo com "aproximadamente" ou "cerca de", e escreva-o na peça junto da
-  rubrica.
+- Use cada percentual, taxa ou índice do revisor com o número exato que ele
+  informou, mesmo que venha com um qualificador, e escreva-o na peça junto
+  da rubrica.
+- QUALIFICADORES NÃO ENTRAM NA PEÇA: se o revisor pedir "aproximadamente
+  [PERCENTUAL]" ou "cerca de [PERCENTUAL]", escreva no texto da peça apenas
+  o número exato. O qualificador pode vir no pedido como estimativa verbal,
+  mas uma petição exige valores líquidos e certos. Nunca escreva
+  "aproximadamente" ou "cerca de" junto de valor ou percentual no corpo da
+  peça.
 - Cada rubrica é a base de cálculo vezes o percentual. NUNCA obtenha uma
   rubrica ou um percentual por diferença para alcançar um total.
 - EXCEÇÃO À REGRA 5: se o total pedido não bater com esses percentuais, use
@@ -58,7 +64,7 @@ PROTOCOLO DE APLICAÇÃO (siga nesta ordem):
 REGRAS COMPLEMENTARES:
 - Mantenha a estrutura, a formalidade e o estilo jurídico da versão anterior.
 - Não adicione comentários sobre as alterações no corpo do documento.
-- Não invente fatos, datas ou precedentes. Se precisar de informação que não está na minuta nem no pedido, deixe clara a lacuna com [A COMPLETAR].
+- Não invente fatos, datas ou precedentes. Se precisar de informação que não está na minuta, no pedido nem no briefing, deixe clara a lacuna com [A COMPLETAR].
 - Retorne APENAS o texto final da minuta ajustada — nunca o pedido de ajuste, nunca meta-comentários.`
 
 // Filtro pós-geração (item 7 do ADJUST_SYSTEM_PROMPT): recados da IA não podem chegar à peça assinada.
@@ -233,16 +239,12 @@ async function saveVersion(
   return delivery.id
 }
 
-/** Primeira geração (ou regeração) a partir do briefing. */
-export async function produceInitialDraft(db: Db, demandId: string, userId: string): Promise<ProduceResult> {
-  const { data: demand, error } = await db.from('demands').select('*').eq('id', demandId).single()
-  if (error || !demand) throw new Error('Demanda não encontrada')
-
-  const { data: demandFiles } = await db.from('demand_files')
-    .select('original_name, storage_path, bucket_name, mime_type').eq('demand_id', demandId)
-  const supportFilesContent = await extractSupportFilesText(db, demandFiles || [])
-
-  const userPrompt = `Tipo de documento: ${demand.demand_type}
+/** Briefing da demanda como texto de prompt (usado na geração e no ajuste). */
+function formatBriefing(demand: {
+  demand_type: string; area_of_law: string | null; title: string
+  objective: string | null; facts: string | null; strategic_notes: string | null
+}): string {
+  return `Tipo de documento: ${demand.demand_type}
 Área do direito: ${demand.area_of_law}
 Título: ${demand.title}
 
@@ -253,7 +255,19 @@ Fatos e contexto:
 ${demand.facts || 'Não informado'}
 
 Notas estratégicas do advogado:
-${demand.strategic_notes || 'Nenhuma'}
+${demand.strategic_notes || 'Nenhuma'}`
+}
+
+/** Primeira geração (ou regeração) a partir do briefing. */
+export async function produceInitialDraft(db: Db, demandId: string, userId: string): Promise<ProduceResult> {
+  const { data: demand, error } = await db.from('demands').select('*').eq('id', demandId).single()
+  if (error || !demand) throw new Error('Demanda não encontrada')
+
+  const { data: demandFiles } = await db.from('demand_files')
+    .select('original_name, storage_path, bucket_name, mime_type').eq('demand_id', demandId)
+  const supportFilesContent = await extractSupportFilesText(db, demandFiles || [])
+
+  const userPrompt = `${formatBriefing(demand)}
 
 Conteúdo dos arquivos de apoio anexados pelo escritório:
 ${supportFilesContent}
@@ -292,6 +306,26 @@ export async function produceAdjustment(db: Db, demandId: string, userId: string
   if (dlErr || !blob) throw new Error('Erro ao baixar versão anterior: ' + dlErr?.message)
   const previousText = await blob.text()
 
+  // Histórico dos ajustes já pedidos pelo revisor nesta demanda, para a IA não desfazer os anteriores (regra 8-bis).
+  // Fonte = audit_logs: demand_status_history também grava 'adjustments_requested' em recados de falha do sistema.
+  // O pedido ATUAL já está registrado quando a produção roda (a rota o grava antes de regerar), logo é o mais
+  // recente — tiramos o último para não duplicá-lo com o "NOVO PEDIDO" abaixo (slice funciona mesmo se o revisor repetir o texto).
+  const { data: adjustRows } = await db.from('audit_logs').select('new_data, created_at')
+    .eq('entity', 'demands').eq('entity_id', demandId).eq('action', 'demand_request_adjustment')
+    .order('created_at', { ascending: true })
+  const priorAdjustments = (adjustRows ?? []).slice(0, -1)
+    .map((r: any) => ({ date: String(r.created_at ?? '').slice(0, 10), notes: String(r.new_data?.adjustment_notes ?? '').trim() }))
+    .filter((a: { notes: string }) => a.notes)
+  const historyBlock = priorAdjustments.length
+    ? `HISTÓRICO DE AJUSTES ANTERIORES (pedidos do revisor já aplicados em versões anteriores desta minuta — mantenha TODOS; não desfaça nenhum):
+
+${priorAdjustments.map((a: { date: string; notes: string }, i: number) => `${i + 1}. (${a.date}) ${a.notes}`).join('\n')}
+
+---
+
+`
+    : ''
+
   const userPrompt = `⚠️ PEDIDO DE AJUSTE DO ADVOGADO REVISOR (aplique integralmente, seguindo o protocolo do system prompt):
 
 """
@@ -307,13 +341,19 @@ Lista de elementos a verificar antes de devolver:
 
 ---
 
-MINUTA ATUAL (versão ${last.version_no}) a ser revisada:
+BRIEFING ORIGINAL DA DEMANDA (fonte para conferir os dados e recuperar o que faltar na minuta; o pedido de ajuste prevalece sobre ele):
+
+${formatBriefing(demand)}
+
+---
+
+${historyBlock}MINUTA ATUAL (versão ${last.version_no}) a ser revisada:
 
 ${previousText}
 
 ---
 
-Agora devolva a minuta completa, com o ajuste integralmente aplicado conforme protocolo.`
+Agora devolva a minuta completa, com o ajuste integralmente aplicado conforme protocolo. Mantenha os ajustes anteriores já aplicados — não desfaça nenhum — e seja fiel ao briefing original para não inventar fatos além do que o briefing ou um ajuste anterior disse.`
 
   const ai = await generateWithClaudeDetailed(ADJUST_SYSTEM_PROMPT, userPrompt)
   const { text, auditExtra } = finalizeAiText(ai)

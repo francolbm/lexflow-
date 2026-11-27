@@ -9,7 +9,7 @@ vi.mock('@/lib/ai/claude', async (original) => ({
 }))
 vi.mock('@/lib/ai/extract-text', () => ({ extractSupportFilesText: async () => '' }))
 
-import { TRUNCATION_NOTICE } from '@/lib/ai/claude'
+import { generateWithClaudeDetailed, TRUNCATION_NOTICE } from '@/lib/ai/claude'
 import { ADJUST_SYSTEM_PROMPT, guardAgainstAiNotes, produceAdjustment, produceInitialDraft } from './produce'
 
 const clean = (t: string) => guardAgainstAiNotes(t).text
@@ -93,10 +93,72 @@ describe('geração grava a peça limpa e registra no audit_log', () => {
     expect(r.text).toBe(ai.text)
     expect(audit(db, 'ai_apply_adjustment').requested_values_missing).toEqual(['R$ 38.500,00'])
   })
+  it('ajuste envia o briefing à IA, antes da minuta; qualificadores ficam fora da peça por regra', async () => {
+    const { db, demandId } = seed()
+    Object.assign(db.rows('demands')[0], {
+      title: 'Cobrança', objective: 'OBJETIVO-X', facts: 'FATOS-X', strategic_notes: 'juros de mora desde o vencimento',
+    })
+    const sent = vi.mocked(generateWithClaudeDetailed)
+    ai.text = 'MINUTA-BASE'; ai.truncated = false
+    await produceInitialDraft(db as never, demandId, uid())
+    await produceAdjustment(db as never, demandId, uid())
+    const prompt = sent.mock.calls.at(-1)![1]
+    for (const piece of ['BRIEFING ORIGINAL DA DEMANDA', 'OBJETIVO-X', 'FATOS-X', 'juros de mora desde o vencimento', 'mudar valor']) {
+      expect(prompt).toContain(piece)
+    }
+    expect(prompt.indexOf('FATOS-X')).toBeLessThan(prompt.indexOf('MINUTA-BASE'))
+    expect(ADJUST_SYSTEM_PROMPT).toContain('QUALIFICADORES NÃO ENTRAM NA PEÇA')
+    expect(ADJUST_SYSTEM_PROMPT).not.toContain('exatamente como escrito')
+  })
   it('resposta só com nota não salva versão', async () => {
     const { db, demandId } = seed()
     ai.text = '[NOTA AO REVISOR: nada a fazer]'; ai.truncated = false
     await expect(produceInitialDraft(db as never, demandId, uid())).rejects.toThrow('não devolveu o texto')
     expect(db.rows('deliveries')).toHaveLength(0)
+  })
+})
+
+// Regra 8-bis (27/11): num 2º ajuste, a IA precisa ver os ajustes anteriores já aplicados para não desfazê-los.
+// Fonte = audit_logs (action='demand_request_adjustment'), não demand_status_history (tem recados de falha
+// com o mesmo new_status). O pedido ATUAL já está gravado quando a produção roda, então é o mais recente: fora do histórico.
+describe('histórico de ajustes no prompt (não desfazer ajuste anterior)', () => {
+  const sent = vi.mocked(generateWithClaudeDetailed)
+  const seedWith = (adjustmentNotes: string) => {
+    const demandId = uid()
+    const db = new FakeDb({ demands: [{ id: demandId, organization_id: uid(), adjustment_notes: adjustmentNotes }] })
+    return { db, demandId }
+  }
+  const requestRow = (demandId: string, notes: string, created_at: string) => ({
+    action: 'demand_request_adjustment', entity: 'demands', entity_id: demandId, new_data: { adjustment_notes: notes }, created_at,
+  })
+
+  it('injeta os pedidos anteriores (com data) antes da minuta, sem repetir o pedido atual', async () => {
+    const { db, demandId } = seedWith('AJUSTE-ATUAL-V8')
+    db.rows('audit_logs').push(
+      requestRow(demandId, 'AJUSTE-ANTERIOR-V7', '2026-11-26T10:00:00.000Z'),
+      requestRow(demandId, 'AJUSTE-ATUAL-V8', '2026-11-27T10:00:00.000Z'),
+    )
+    ai.text = 'MINUTA-BASE'; ai.truncated = false
+    await produceInitialDraft(db as never, demandId, uid())
+    await produceAdjustment(db as never, demandId, uid())
+    const prompt = sent.mock.calls.at(-1)![1]
+    expect(prompt).toContain('HISTÓRICO DE AJUSTES ANTERIORES')
+    expect(prompt).toContain('2026-11-26')
+    expect(prompt).toContain('AJUSTE-ANTERIOR-V7')
+    // o pedido atual aparece só como novo pedido, nunca dentro do histórico
+    expect(prompt.match(/AJUSTE-ATUAL-V8/g)!.length).toBe(1)
+    // histórico vem antes da minuta; instrução de não desfazer presente
+    expect(prompt.indexOf('AJUSTE-ANTERIOR-V7')).toBeLessThan(prompt.indexOf('MINUTA-BASE'))
+    expect(prompt).toMatch(/não desfa|mantenha os ajustes anteriores/i)
+  })
+
+  it('sem ajuste anterior (só o pedido atual registrado) não cria bloco de histórico', async () => {
+    const { db, demandId } = seedWith('UNICO-AJUSTE')
+    db.rows('audit_logs').push(requestRow(demandId, 'UNICO-AJUSTE', '2026-11-27T10:00:00.000Z'))
+    ai.text = 'MINUTA-BASE'; ai.truncated = false
+    await produceInitialDraft(db as never, demandId, uid())
+    await produceAdjustment(db as never, demandId, uid())
+    const prompt = sent.mock.calls.at(-1)![1]
+    expect(prompt).not.toContain('HISTÓRICO DE AJUSTES ANTERIORES')
   })
 })
