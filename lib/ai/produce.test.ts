@@ -10,7 +10,7 @@ vi.mock('@/lib/ai/claude', async (original) => ({
 vi.mock('@/lib/ai/extract-text', () => ({ extractSupportFilesText: async () => '' }))
 
 import { generateWithClaudeDetailed, TRUNCATION_NOTICE } from '@/lib/ai/claude'
-import { ADJUST_SYSTEM_PROMPT, guardAgainstAiNotes, produceAdjustment, produceInitialDraft } from './produce'
+import { ADJUST_SYSTEM_PROMPT, DRAFT_SYSTEM_PROMPT, guardAgainstAiNotes, produceAdjustment, produceInitialDraft } from './produce'
 
 const clean = (t: string) => guardAgainstAiNotes(t).text
 
@@ -27,8 +27,42 @@ describe('ADJUST_SYSTEM_PROMPT', () => {
     expect(ADJUST_SYSTEM_PROMPT).toContain('aplique a exceção do item 8')
     expect(ADJUST_SYSTEM_PROMPT).toContain('EXCEÇÃO À REGRA 5')
     expect(ADJUST_SYSTEM_PROMPT).toMatch(/NUNCA obtenha uma\s+rubrica ou um percentual por diferença/)
-    expect(ADJUST_SYSTEM_PROMPT).not.toMatch(/\d\s*%/)
+    // percentual de exemplo é proibido no trecho de CÁLCULO (item 8); os exemplos "15%/1%" da regra
+    // anti-invenção vivem depois de REGRAS COMPLEMENTARES e não contaminam a matemática da 8-bis.
+    const item8 = ADJUST_SYSTEM_PROMPT.slice(
+      ADJUST_SYSTEM_PROMPT.indexOf('8. PERCENTUAIS'), ADJUST_SYSTEM_PROMPT.indexOf('REGRAS COMPLEMENTARES'))
+    expect(item8).not.toMatch(/\d\s*%/)
     expect(ADJUST_SYSTEM_PROMPT.indexOf('8. PERCENTUAIS')).toBeLessThan(ADJUST_SYSTEM_PROMPT.indexOf('REGRAS COMPLEMENTARES'))
+  })
+})
+
+// Fix A (28/11): IPCA supletivo (Lei 14.905/2024) no DRAFT; Fix B: anti-invenção de cláusulas/leis/julgados nos dois.
+describe('FIX A — IPCA supletivo no DRAFT_SYSTEM_PROMPT', () => {
+  it('manda usar IPCA como supletivo, com fundamentação do art. 389 CC (Lei 14.905/2024), respeitando índice do briefing', () => {
+    expect(DRAFT_SYSTEM_PROMPT).toContain('ÍNDICE DE CORREÇÃO SUPLETIVO')
+    expect(DRAFT_SYSTEM_PROMPT).toContain('IPCA')
+    expect(DRAFT_SYSTEM_PROMPT).toContain('art. 389 do Código Civil')
+    expect(DRAFT_SYSTEM_PROMPT).toContain('Lei nº 14.905/2024')
+    expect(DRAFT_SYSTEM_PROMPT).toMatch(/supletivo/i)
+    // só supletivo: se o briefing trouxer outro índice, respeita
+    expect(DRAFT_SYSTEM_PROMPT).toMatch(/INPC|IGP-M/)
+  })
+})
+
+describe('FIX B — anti-invenção nos dois prompts (DRAFT + ADJUST)', () => {
+  it('ambos proíbem inventar cláusula/pactuação/lei/julgado e mandam usar o marcador [A COMPLETAR: ...]', () => {
+    for (const p of [DRAFT_SYSTEM_PROMPT, ADJUST_SYSTEM_PROMPT]) {
+      expect(p).toContain('ANTI-INVENÇÃO DE FONTES CONTRATUAIS E LEGAIS')
+      expect(p).toContain('[A COMPLETAR: informação não localizada no briefing')
+      expect(p).toMatch(/[Cc]láusula contratual numerada/)
+      expect(p).toMatch(/[Jj]ulgados, súmulas/)
+      expect(p).toContain('Esta regra é INVIOLÁVEL')
+    }
+  })
+  it('o filtro preserva o marcador [A COMPLETAR: ...] detalhado — a lacuna visível precisa chegar à peça', () => {
+    const marker = '[A COMPLETAR: informação não localizada no briefing. Favor anexar o contrato integralmente para confirmar o número da cláusula antes do protocolo.]'
+    const t = `multa contratual de 15% ${marker}`
+    expect(guardAgainstAiNotes(t)).toEqual({ text: t, removed: [] })
   })
 })
 
