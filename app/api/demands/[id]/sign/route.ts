@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { changeStatus, loadDemandContext, requestOrigin } from '@/lib/demand-actor'
 import { decideFlowAction } from '@/lib/demand-flow'
 import { SIGNATURE_DECLARATION, validateOab } from '@/lib/signature'
+import { detectIncompleteMarkers } from '@/lib/validation/incomplete-markers'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -38,6 +39,26 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
   const { data: existing } = await ctx.db.from('demand_signatures').select('id, delivery_id').eq('demand_id', ctx.demand.id).maybeSingle()
   let deliveryId = existing?.delivery_id as string | undefined
   if (!existing) {
+    // Task #18: não assinar peça com lacunas visíveis ([A COMPLETAR], [Nome do Advogado], etc.).
+    // Best-effort: se o arquivo da versão não puder ser lido, não bloqueia (não quebra o fluxo por falha de storage).
+    const { data: file } = await ctx.db.from('delivery_files').select('bucket_name, storage_path')
+      .eq('delivery_id', last.id).order('created_at', { ascending: true }).limit(1).maybeSingle()
+    if (file) {
+      const { data: blob } = await ctx.db.storage.from(file.bucket_name).download(file.storage_path)
+      const markers = detectIncompleteMarkers(blob ? await blob.text() : '')
+      if (markers.length) {
+        await ctx.db.from('audit_logs').insert({
+          organization_id: ctx.demand.organization_id, user_id: ctx.user.id, action: 'demand_sign_blocked_incomplete',
+          entity: 'demands', entity_id: ctx.demand.id, new_data: { delivery_id: last.id, version_no: last.version_no, markers_found: markers.slice(0, 20) },
+        })
+        return NextResponse.json({
+          error: 'incomplete_draft',
+          message: 'Texto possui lacunas pendentes. Preencha ou remova os marcadores antes de assinar.',
+          markers_found: markers,
+        }, { status: 422 })
+      }
+    }
+
     const { error } = await ctx.db.from('demand_signatures').insert({
       demand_id: ctx.demand.id, organization_id: ctx.demand.organization_id, delivery_id: last.id,
       signed_by: ctx.user.id, signature_declaration: SIGNATURE_DECLARATION,

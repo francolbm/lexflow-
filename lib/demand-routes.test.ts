@@ -67,6 +67,15 @@ const req = (body?: unknown, headers: Record<string, string> = {}) =>
 const as = (userId: string | null) => { h.userId = userId }
 const status = () => db.rows('demands')[0].status as string
 const put = (s: string) => { db.rows('demands')[0].status = s }
+// Task #18: semeia uma versão assinável (delivery + arquivo no storage) com o texto dado.
+async function seedVersion(text: string) {
+  const delivery = { id: uid(), demand_id: DEMAND, organization_id: ORG, version_no: 1 }
+  db.rows('deliveries').push(delivery)
+  const storage_path = 'x/v1.txt'
+  db.rows('delivery_files').push({ delivery_id: delivery.id, bucket_name: 'delivery-files', storage_path, original_name: 'peca.txt', created_at: '2026-01-01' })
+  await db.storage.from('delivery-files').upload(storage_path, text)
+  return delivery
+}
 
 beforeEach(seed)
 
@@ -244,6 +253,30 @@ describe('ciclo completo v2', () => {
     const res = await forward(req(), ctx)
     expect(res.status).toBe(409)
     expect(status()).toBe('in_supervision')
+  })
+})
+
+describe('Task #18 — assinatura bloqueada quando a peça tem lacunas', () => {
+  it('texto com [A COMPLETAR] devolve 422, não assina e registra audit de bloqueio', async () => {
+    as(U.reviewer); put('signature_checkpoint')
+    await seedVersion('Dá-se à causa R$ 100,00.\nSão Paulo, [A COMPLETAR].\nOAB/SP nº [A COMPLETAR]')
+    const res = await sign(req({ declaration_accepted: true }), ctx)
+    expect(res.status).toBe(422)
+    const body = await res.json()
+    expect(body.error).toBe('incomplete_draft')
+    expect(body.markers_found.length).toBeGreaterThanOrEqual(2)
+    expect(status()).toBe('signature_checkpoint')
+    expect(db.rows('demand_signatures')).toHaveLength(0)
+    expect(db.rows('audit_logs').some((a) => a.action === 'demand_sign_blocked_incomplete')).toBe(true)
+  })
+
+  it('texto limpo assina normalmente (200)', async () => {
+    as(U.reviewer); put('signature_checkpoint')
+    await seedVersion('Dá-se à causa o valor de R$ 100,00 (cem reais).\nSão Paulo, 28 de novembro de 2026.')
+    const res = await sign(req({ declaration_accepted: true }), ctx)
+    expect(res.status).toBe(200)
+    expect(status()).toBe('finalized')
+    expect(db.rows('demand_signatures')).toHaveLength(1)
   })
 })
 
