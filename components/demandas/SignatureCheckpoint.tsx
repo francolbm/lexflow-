@@ -5,6 +5,13 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { SIGNATURE_DECLARATION } from '@/lib/signature'
 import { CheckCircle2, Circle, Loader2, PenLine } from 'lucide-react'
+import { IncompleteDraftBanner } from './IncompleteDraftBanner'
+
+// Erro do /sign: string curta (padrão) ou banner rico quando o backend devolve 422 incomplete_draft (Task #18 Fase C).
+type SignError =
+  | { kind: 'none' }
+  | { kind: 'simple'; message: string }
+  | { kind: 'incomplete'; markers: { marker: string; line?: number }[] }
 
 interface Props {
   demandId: string
@@ -19,16 +26,23 @@ export function SignatureCheckpoint({ demandId, canSign, versionNo }: Props) {
   const router = useRouter()
   const [accepted, setAccepted] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<SignError>({ kind: 'none' })
 
   async function sign() {
-    setBusy(true); setError('')
+    setBusy(true); setError({ kind: 'none' })
     const res = await fetch(`/api/demands/${demandId}/sign`, {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ declaration_accepted: true }),
     })
     const data = await res.json().catch(() => ({}))
-    if (!res.ok) setError(data.error || 'Não foi possível assinar.')
-    else router.refresh()
+    if (!res.ok) {
+      if (res.status === 422 && data?.error === 'incomplete_draft' && Array.isArray(data?.markers_found)) {
+        setError({ kind: 'incomplete', markers: data.markers_found })
+      } else {
+        setError({ kind: 'simple', message: data?.message || data?.error || 'Não foi possível assinar.' })
+      }
+    } else {
+      router.refresh()
+    }
     setBusy(false)
   }
 
@@ -56,9 +70,12 @@ export function SignatureCheckpoint({ demandId, canSign, versionNo }: Props) {
       </label>
 
       {!canSign && <p className="text-yellow-300 text-xs">Somente o Advogado Revisor pode assinar esta peça.</p>}
-      {error && <div className="bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2 text-red-400 text-sm">{error}</div>}
+      {error.kind === 'simple' && (
+        <div className="bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2 text-red-400 text-sm">{error.message}</div>
+      )}
+      {error.kind === 'incomplete' && <IncompleteDraftBanner markers={error.markers} />}
 
-      <Button onClick={sign} disabled={!canSign || !accepted || busy} className="w-full gold-btn font-semibold" data-sign-button>
+      <Button onClick={sign} disabled={!canSign || !accepted || busy || error.kind === 'incomplete'} className="w-full gold-btn font-semibold" data-sign-button>
         {busy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <PenLine className="h-4 w-4 mr-2" />}
         Assinar e Finalizar
       </Button>
