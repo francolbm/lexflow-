@@ -1,16 +1,20 @@
-import { AlertTriangle } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Loader2 } from 'lucide-react'
 import { formatIncompleteDraft, type IncompleteDraftPayload } from '@/lib/validation/incomplete-draft-view'
 
 interface RawMarker { marker: string; line?: number }
 interface Props {
   /** Markers do payload 422 incomplete_draft do /sign. */
   markers: RawMarker[]
+  /** Fase D: handler que POSTa em /api/demands/[id]/return-to-review. Quando omitido, o botão não aparece. */
+  onReturnToReview?: () => void | Promise<void>
+  /** Estado "em trânsito" do botão (evita duplo clique). */
+  returnBusy?: boolean
 }
 
 // Banner mostrado no Checkpoint de Assinatura quando /sign devolve 422 com error='incomplete_draft'.
 // Molde do AdjustmentBanner (irmão na pasta), paleta vermelha. Pura função dos props: todo o parse
 // e truncagem vive em lib/validation/incomplete-draft-view (testado à parte).
-export function IncompleteDraftBanner({ markers }: Props) {
+export function IncompleteDraftBanner({ markers, onReturnToReview, returnBusy }: Props) {
   if (!markers?.length) return null
   const view = formatIncompleteDraft({ markers } as IncompleteDraftPayload)
 
@@ -40,8 +44,21 @@ export function IncompleteDraftBanner({ markers }: Props) {
       </ul>
 
       <p className="mt-3 text-red-100/90 text-sm">
-        Use <strong>Pedir ajuste à IA</strong> acima para regerar a peça, OU edite o briefing anexando a fonte faltante (contrato, etc) e refaça o pedido.
+        Volte para a revisão para pedir ajuste à IA, ou edite o briefing anexando a fonte faltante (contrato, etc.) e refaça o pedido.
       </p>
+
+      {onReturnToReview && (
+        <button
+          type="button"
+          onClick={() => void onReturnToReview()}
+          disabled={!!returnBusy}
+          data-return-to-review
+          className="mt-3 inline-flex items-center gap-2 rounded-md border border-red-400/50 bg-red-500/15 hover:bg-red-500/25 px-3 py-1.5 text-red-50 text-sm font-medium disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+        >
+          {returnBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowLeft className="h-4 w-4" />}
+          Voltar para revisão
+        </button>
+      )}
     </div>
   )
 }

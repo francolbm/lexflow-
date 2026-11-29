@@ -53,10 +53,12 @@ describe('IncompleteDraftBanner', () => {
     expect(t).toContain('… e mais 3 lacunas')
   })
 
-  it('orienta o advogado a usar "Pedir ajuste à IA" ou corrigir o briefing (nunca automatiza)', () => {
+  it('orienta o advogado a voltar para a revisão e/ou corrigir o briefing (nunca automatiza)', () => {
     const h = renderToStaticMarkup(<IncompleteDraftBanner markers={[mk('[A COMPLETAR]', 1)]} />)
     const t = text(h)
-    expect(t).toContain('Pedir ajuste à IA')
+    // Fase D: "Pedir ajuste à IA" só existe no painel do revisor em in_lawyer_review, não aqui no checkpoint.
+    expect(t).not.toContain('Pedir ajuste à IA acima') // texto da Fase C, sem contexto no checkpoint
+    expect(t.toLowerCase()).toContain('revisão')
     expect(t).toContain('briefing')
   })
 
@@ -69,5 +71,28 @@ describe('IncompleteDraftBanner', () => {
   it('markers vazio: não renderiza nada (guard-rail: banner só existe pra listar lacunas)', () => {
     const h = renderToStaticMarkup(<IncompleteDraftBanner markers={[]} />)
     expect(h).toBe('')
+  })
+
+  // Fase D: botão "Voltar para revisão" aparece quando o SignatureCheckpoint passa o handler.
+  it('sem onReturnToReview: NÃO renderiza o botão (compat com usos puramente informativos)', () => {
+    const h = renderToStaticMarkup(<IncompleteDraftBanner markers={[mk('[A COMPLETAR]', 1)]} />)
+    expect(h).not.toContain('data-return-to-review')
+    expect(text(h)).not.toContain('Voltar para revisão')
+  })
+
+  it('com onReturnToReview: renderiza o botão "Voltar para revisão" com data-attr e habilitado', () => {
+    const h = renderToStaticMarkup(
+      <IncompleteDraftBanner markers={[mk('[A COMPLETAR]', 1)]} onReturnToReview={async () => {}} />,
+    )
+    expect(h).toContain('data-return-to-review')
+    expect(text(h)).toContain('Voltar para revisão')
+    expect(h).not.toMatch(/<button[^>]*data-return-to-review[^>]*disabled=""/)
+  })
+
+  it('com returnBusy=true: botão aparece DESABILITADO (evita duplo clique)', () => {
+    const h = renderToStaticMarkup(
+      <IncompleteDraftBanner markers={[mk('[A COMPLETAR]', 1)]} onReturnToReview={async () => {}} returnBusy />,
+    )
+    expect(h).toMatch(/<button[^>]*data-return-to-review[^>]*disabled=""|<button[^>]*disabled=""[^>]*data-return-to-review/)
   })
 })

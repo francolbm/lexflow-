@@ -57,6 +57,20 @@ describe('decideFlowAction', () => {
     expect(decideFlowAction('sign', 'in_lawyer_review', reviewer)).toMatchObject({ ok: false, status: 409 })
     expect(decideFlowAction('sign', 'signature_checkpoint', staffSupport)).toMatchObject({ ok: false, status: 403 })
   })
+  // Task #18 Fase D: botão "Voltar para revisão" dentro do IncompleteDraftBanner.
+  // O revisor desfaz o approve_for_signing quando a peça tem lacunas: volta ao in_lawyer_review para
+  // usar o "Pedir ajuste à IA" do painel do revisor (que só existe nesse status).
+  it('voltar para revisão: só revisor, só do signature_checkpoint, destino in_lawyer_review', () => {
+    expect(decideFlowAction('return_to_review', 'signature_checkpoint', reviewer)).toEqual({ ok: true, to: 'in_lawyer_review' })
+    expect(decideFlowAction('return_to_review', 'signature_checkpoint', ownerReviewer)).toEqual({ ok: true, to: 'in_lawyer_review' })
+    expect(decideFlowAction('return_to_review', 'signature_checkpoint', owner)).toMatchObject({ ok: false, status: 403 })
+    expect(decideFlowAction('return_to_review', 'signature_checkpoint', assistant)).toMatchObject({ ok: false, status: 403 })
+    expect(decideFlowAction('return_to_review', 'signature_checkpoint', lawyerNotReviewer)).toMatchObject({ ok: false, status: 403 })
+    expect(decideFlowAction('return_to_review', 'signature_checkpoint', staffSupport)).toMatchObject({ ok: false, status: 403 })
+    for (const s of ['in_lawyer_review', 'in_supervision', 'finalized', 'received'] as DemandStatus[]) {
+      expect(decideFlowAction('return_to_review', s, reviewer)).toMatchObject({ ok: false, status: 409 })
+    }
+  })
 })
 
 describe('decideSupportStatus', () => {

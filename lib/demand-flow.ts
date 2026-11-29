@@ -27,6 +27,7 @@ export type FlowAction =
   | 'upload_version'      // assistente ajusta o rascunho (envia versão editada)
   | 'request_adjustment'  // revisor pede ajustes (volta para a IA)
   | 'approve_for_signing' // revisor aprova para o Checkpoint
+  | 'return_to_review'    // revisor desfaz o approve_for_signing (peça com lacunas) e volta à revisão
   | 'sign'                // revisor assina (cerco)
 
 export type Decision = { ok: true; to: DemandStatus } | { ok: false; status: number; error: string }
@@ -75,6 +76,11 @@ export function decideFlowAction(action: FlowAction, status: DemandStatus, actor
       if (!reviewer) return fail(403, NOT_REVIEWER)
       if (status !== 'in_lawyer_review') return fail(409, WRONG_STATUS)
       return { ok: true, to: 'signature_checkpoint' }
+
+    case 'return_to_review':
+      if (!reviewer) return fail(403, NOT_REVIEWER)
+      if (status !== 'signature_checkpoint') return fail(409, WRONG_STATUS)
+      return { ok: true, to: 'in_lawyer_review' }
 
     case 'sign':
       if (!reviewer) return fail(403, NOT_REVIEWER)

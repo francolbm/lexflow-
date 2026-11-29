@@ -26,6 +26,7 @@ export function SignatureCheckpoint({ demandId, canSign, versionNo }: Props) {
   const router = useRouter()
   const [accepted, setAccepted] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [returnBusy, setReturnBusy] = useState(false)
   const [error, setError] = useState<SignError>({ kind: 'none' })
 
   async function sign() {
@@ -44,6 +45,24 @@ export function SignatureCheckpoint({ demandId, canSign, versionNo }: Props) {
       router.refresh()
     }
     setBusy(false)
+  }
+
+  // Fase D: botão "Voltar para revisão" dentro do IncompleteDraftBanner.
+  // Desfaz o approve_for_signing (signature_checkpoint -> in_lawyer_review). Passa a contagem
+  // de marcadores para o audit log, para medir impacto do bloqueio em produção.
+  async function returnToReview() {
+    if (error.kind !== 'incomplete') return
+    setReturnBusy(true)
+    const res = await fetch(`/api/demands/${demandId}/return-to-review`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ markers_count: error.markers.length }),
+    })
+    if (res.ok) router.refresh()
+    else {
+      const data = await res.json().catch(() => ({}))
+      setError({ kind: 'simple', message: data?.error || 'Não foi possível voltar para a revisão.' })
+    }
+    setReturnBusy(false)
   }
 
   return (
@@ -73,7 +92,9 @@ export function SignatureCheckpoint({ demandId, canSign, versionNo }: Props) {
       {error.kind === 'simple' && (
         <div className="bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2 text-red-400 text-sm">{error.message}</div>
       )}
-      {error.kind === 'incomplete' && <IncompleteDraftBanner markers={error.markers} />}
+      {error.kind === 'incomplete' && (
+        <IncompleteDraftBanner markers={error.markers} onReturnToReview={returnToReview} returnBusy={returnBusy} />
+      )}
 
       <Button onClick={sign} disabled={!canSign || !accepted || busy || error.kind === 'incomplete'} className="w-full gold-btn font-semibold" data-sign-button>
         {busy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <PenLine className="h-4 w-4 mr-2" />}

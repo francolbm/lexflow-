@@ -37,6 +37,7 @@ import { POST as forward } from '@/app/api/demands/[id]/forward-to-reviewer/rout
 import { POST as requestAdjustment } from '@/app/api/demands/[id]/request-adjustment/route'
 import { POST as approveForSigning } from '@/app/api/demands/[id]/approve-for-signing/route'
 import { POST as sign } from '@/app/api/demands/[id]/sign/route'
+import { POST as returnToReview } from '@/app/api/demands/[id]/return-to-review/route'
 import { GET as downloadFinal } from '@/app/api/demands/[id]/download-final/route'
 import { POST as supportAction } from '@/app/api/demands/[id]/support-action/route'
 
@@ -253,6 +254,53 @@ describe('ciclo completo v2', () => {
     const res = await forward(req(), ctx)
     expect(res.status).toBe(409)
     expect(status()).toBe('in_supervision')
+  })
+})
+
+describe('Task #18 Fase D — voltar para revisão (desfaz approve_for_signing)', () => {
+  it('revisor volta do signature_checkpoint para in_lawyer_review e grava audit com contagem de marcadores', async () => {
+    as(U.reviewer); put('signature_checkpoint')
+    db.rows('deliveries').push({ id: uid(), demand_id: DEMAND, version_no: 1 })
+    const res = await returnToReview(req({ markers_count: 3 }), ctx)
+    expect(res.status).toBe(200)
+    expect(status()).toBe('in_lawyer_review')
+    const audit = db.rows('audit_logs').find((a) => a.action === 'demand_returned_to_review')
+    expect(audit).toBeTruthy()
+    expect(audit!.new_data).toMatchObject({ markers_count: 3, from: 'signature_checkpoint' })
+  })
+
+  it('markers_count é opcional (payload vazio funciona; audit registra sem contagem)', async () => {
+    as(U.reviewer); put('signature_checkpoint')
+    db.rows('deliveries').push({ id: uid(), demand_id: DEMAND, version_no: 1 })
+    const res = await returnToReview(req({}), ctx)
+    expect(res.status).toBe(200)
+    const audit = db.rows('audit_logs').find((a) => a.action === 'demand_returned_to_review')
+    expect(audit!.new_data).toMatchObject({ from: 'signature_checkpoint' })
+    expect(audit!.new_data.markers_count).toBeUndefined()
+  })
+
+  it('não-revisor é 403; status errado é 409; sem login é 401', async () => {
+    as(null)
+    expect((await returnToReview(req({}), ctx)).status).toBe(401)
+    as(U.assistant); put('signature_checkpoint')
+    expect((await returnToReview(req({}), ctx)).status).toBe(403)
+    as(U.owner); put('signature_checkpoint')
+    expect((await returnToReview(req({}), ctx)).status).toBe(403)
+    as(U.reviewer); put('in_lawyer_review')
+    expect((await returnToReview(req({}), ctx)).status).toBe(409)
+    as(U.reviewer); put('finalized')
+    expect((await returnToReview(req({}), ctx)).status).toBe(409)
+  })
+
+  it('staff em Modo Suporte não usa esta rota (support-action já faz isso) -> 403', async () => {
+    as(U.staff); put('signature_checkpoint')
+    h.cookies[SUPPORT_COOKIE] = createSupportToken(U.staff, 'tentativa indevida de voltar')
+    expect((await returnToReview(req({}), ctx)).status).toBe(403)
+  })
+
+  it('outsider de outro escritório recebe 404', async () => {
+    as(U.outsider); put('signature_checkpoint')
+    expect((await returnToReview(req({}), ctx)).status).toBe(404)
   })
 })
 
