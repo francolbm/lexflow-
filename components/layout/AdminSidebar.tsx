@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
-import { LayoutDashboard, Users, BarChart3, LogOut, X, Building2, CreditCard, TrendingUp, FileText, UserRound } from 'lucide-react'
+import { LayoutDashboard, Users, BarChart3, LogOut, X, Building2, CreditCard, TrendingUp, FileText, UserRound, GraduationCap } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -23,6 +23,7 @@ const navGroups = [
     items: [
       { href: '/admin', label: 'Fila de Demandas', icon: LayoutDashboard, exact: true },
       { href: '/admin/metricas', label: 'Métricas', icon: TrendingUp },
+      { href: '/admin/modelos', label: 'Modelos autorais', icon: GraduationCap },
     ]
   },
   {
@@ -127,7 +128,7 @@ export function AdminSidebar({ profile, onClose }: AdminSidebarProps) {
           <div className="flex-1 min-w-0">
             <p className="text-white text-sm font-medium truncate">{profile?.full_name || 'Admin'}</p>
             <p className="text-xs font-medium" style={{ color: '#d4af37' }}>
-              {profile?.role === 'admin' ? 'Administrador' : 'Operador'}
+              {profile?.role === 'admin' ? 'Administrador' : profile?.role === 'jurista_treinador' ? 'Jurista Treinador' : 'Operador'}
             </p>
           </div>
         </div>

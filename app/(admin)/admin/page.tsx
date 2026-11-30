@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { DemandStatusBadge } from '@/components/demandas/DemandStatusBadge'
-import { DemandStatus } from '@/lib/types'
+import { DemandStatus, canAccessAdminPanel } from '@/lib/types'
 import { Clock, Users, CheckSquare, AlertTriangle, ChevronRight, Filter, Trash2 } from 'lucide-react'
 
 export default async function AdminPage({
@@ -23,7 +23,7 @@ export default async function AdminPage({
     .eq('id', user.id)
     .single()
 
-  if (!profile || (profile.role !== 'operador' && profile.role !== 'admin')) {
+  if (!profile || !canAccessAdminPanel(profile.role)) {
     redirect('/dashboard')
   }
 

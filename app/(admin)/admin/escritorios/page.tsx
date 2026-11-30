@@ -13,7 +13,7 @@ export default async function EscritoriosPage() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
   const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single()
-  if (!profile || (profile.role !== 'operador' && profile.role !== 'admin')) redirect('/dashboard')
+  if (!profile || (profile.role !== 'operador' && profile.role !== 'admin')) redirect(profile?.role === 'jurista_treinador' ? '/admin' : '/dashboard')
 
   const { data: orgs } = await supabase
     .from('organizations')

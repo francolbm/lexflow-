@@ -1,9 +1,20 @@
 // Papel exibido no perfil (profiles.role)
-export type UserRole = 'advogado' | 'assistente' | 'operador' | 'admin'
+export type UserRole = 'advogado' | 'assistente' | 'operador' | 'admin' | 'jurista_treinador'
 
 // profiles.role 'admin'/'operador' = equipe PennaJus (painel /admin), nunca cliente
 export function isPlatformStaff(role: unknown): boolean {
   return role === 'admin' || role === 'operador'
+}
+
+// Jurista Treinador: staff PennaJus com visão global mas permissões RESTRITAS
+// (lê demandas/deliveries, só escreve em training_feedback e training_models).
+export function isLegalTrainer(role: unknown): boolean {
+  return role === 'jurista_treinador'
+}
+
+// Quem acessa o painel /admin: staff pleno OU trainer.
+export function canAccessAdminPanel(role: unknown): boolean {
+  return isPlatformStaff(role) || isLegalTrainer(role)
 }
 
 // Papel dentro da organização (organization_members.role — enum app_role no banco).

@@ -5,7 +5,8 @@ import { SUPPORT_COOKIE, verifySupportToken } from '@/lib/support-mode'
 import { StatusBadge } from '@/components/demandas/StatusBadge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { DemandStatus, STATUS_LABELS } from '@/lib/types'
+import { DemandStatus, STATUS_LABELS, canAccessAdminPanel, isLegalTrainer } from '@/lib/types'
+import { TrainerFeedbackPanel } from '@/components/trainer/TrainerFeedbackPanel'
 import { AdminDemandActions } from '@/components/demandas/AdminDemandActions'
 import Link from 'next/link'
 import { DownloadFileButton } from '@/components/demandas/DownloadFileButton'
@@ -24,9 +25,11 @@ export default async function AdminDemandDetailPage({ params }: { params: { id: 
     .eq('id', user.id)
     .single()
 
-  if (!profile || (profile.role !== 'operador' && profile.role !== 'admin')) {
+  if (!profile || !canAccessAdminPanel(profile.role)) {
     redirect('/dashboard')
   }
+
+  const showTrainerPanel = isLegalTrainer(profile.role)
 
   const { data: demand } = await supabase
     .from('demands')
@@ -269,6 +272,14 @@ export default async function AdminDemandDetailPage({ params }: { params: { id: 
                 ))}
               </CardContent>
             </Card>
+          )}
+
+          {/* Feedback do Jurista Treinador (Task #24) — só pra role jurista_treinador, sobre a versão mais recente */}
+          {showTrainerPanel && deliveries && deliveries.length > 0 && (
+            <TrainerFeedbackPanel
+              demandId={demand.id}
+              delivery={{ id: deliveries[0].id as string, version_no: deliveries[0].version_no as number }}
+            />
           )}
         </div>
 

@@ -23,8 +23,8 @@ export default async function AdvogadoLayout({
     .eq('id', user.id)
     .single()
 
-  // Admins/operadores go to admin panel
-  if (profile?.role === 'operador' || profile?.role === 'admin') {
+  // Admins/operadores/jurista_treinador vão pro painel staff
+  if (profile?.role === 'operador' || profile?.role === 'admin' || profile?.role === 'jurista_treinador') {
     redirect('/admin')
   }
 

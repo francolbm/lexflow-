@@ -34,7 +34,7 @@ export async function middleware(request: NextRequest) {
       .eq('id', user.id)
       .single()
 
-    if (profile?.role === 'operador' || profile?.role === 'admin') {
+    if (profile?.role === 'operador' || profile?.role === 'admin' || profile?.role === 'jurista_treinador') {
       return NextResponse.redirect(new URL('/admin', request.url))
     }
     return NextResponse.redirect(new URL('/dashboard', request.url))
@@ -61,7 +61,7 @@ export async function middleware(request: NextRequest) {
       .eq('id', user.id)
       .single()
 
-    if (!profile || (profile.role !== 'operador' && profile.role !== 'admin')) {
+    if (!profile || (profile.role !== 'operador' && profile.role !== 'admin' && profile.role !== 'jurista_treinador')) {
       return NextResponse.redirect(new URL('/dashboard', request.url))
     }
   }

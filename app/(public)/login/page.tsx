@@ -50,7 +50,7 @@ function LoginForm() {
         .eq('id', user.id)
         .single()
 
-      if (profile?.role === 'operador' || profile?.role === 'admin') {
+      if (profile?.role === 'operador' || profile?.role === 'admin' || profile?.role === 'jurista_treinador') {
         router.push('/admin')
       } else {
         router.push('/dashboard')

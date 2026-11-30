@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { AdminShell } from '@/components/layout/AdminShell'
 import { getAvatarUrl } from '@/lib/avatar'
+import { canAccessAdminPanel } from '@/lib/types'
 
 export default async function AdminLayout({
   children,
@@ -21,7 +22,7 @@ export default async function AdminLayout({
     .eq('id', user.id)
     .single()
 
-  if (!profile || (profile.role !== 'operador' && profile.role !== 'admin')) {
+  if (!profile || !canAccessAdminPanel(profile.role)) {
     redirect('/dashboard')
   }
 
