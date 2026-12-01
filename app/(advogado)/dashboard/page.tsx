@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { StatusBadge } from '@/components/demandas/StatusBadge'
 import { Header } from '@/components/layout/Header'
 import { DemandStatus } from '@/lib/types'
-import { PlusCircle, FileText, Clock, CheckCircle2, AlertCircle } from 'lucide-react'
+import { PlusCircle, FileText, Clock, CheckCircle2, AlertCircle, Activity, ChevronRight } from 'lucide-react'
 
 export default async function DashboardPage() {
   const supabase = createClient()
@@ -149,6 +149,22 @@ export default async function DashboardPage() {
             </CardContent>
           </Card>
         </div>
+
+        {/* Consumo do escritório — link pra /consumo */}
+        <Link href="/consumo" className="block mb-6 group" data-consumo-link>
+          <Card className="border-0 transition-colors group-hover:bg-white/5" style={{ backgroundColor: '#112240' }}>
+            <CardContent className="pt-5 pb-5 flex items-center gap-4">
+              <div className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: '#d4af3720' }}>
+                <Activity className="h-5 w-5" style={{ color: '#d4af37' }} />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-white font-medium">Seu consumo</p>
+                <p className="text-gray-500 text-xs mt-0.5">Demandas usadas, histórico e atividade por advogado</p>
+              </div>
+              <ChevronRight className="h-5 w-5 text-gray-500 group-hover:text-white transition-colors" />
+            </CardContent>
+          </Card>
+        </Link>
 
         {/* Recent activity */}
         <Card className="border-0" style={{ backgroundColor: '#112240' }}>
