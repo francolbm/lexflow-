@@ -2,10 +2,14 @@
 import { describe, it, expect, vi } from 'vitest'
 import { FakeDb, uid } from '@/lib/test-utils/fake-supabase'
 
-const ai = vi.hoisted(() => ({ text: '', truncated: false }))
+const ai = vi.hoisted(() => ({
+  text: '', truncated: false,
+  usage: { input_tokens: 1234, output_tokens: 567, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 },
+  model: 'claude-sonnet-5-20261101',
+}))
 vi.mock('@/lib/ai/claude', async (original) => ({
   ...(await original<typeof import('@/lib/ai/claude')>()),
-  generateWithClaudeDetailed: vi.fn(async () => ({ text: ai.text, truncated: ai.truncated })),
+  generateWithClaudeDetailed: vi.fn(async () => ({ text: ai.text, truncated: ai.truncated, usage: ai.usage, model: ai.model })),
 }))
 vi.mock('@/lib/ai/extract-text', () => ({ extractSupportFilesText: async () => '' }))
 
@@ -149,6 +153,28 @@ describe('geração grava a peça limpa e registra no audit_log', () => {
     ai.text = '[NOTA AO REVISOR: nada a fazer]'; ai.truncated = false
     await expect(produceInitialDraft(db as never, demandId, uid())).rejects.toThrow('não devolveu o texto')
     expect(db.rows('deliveries')).toHaveLength(0)
+  })
+
+  // Task #25, Passo 1: tokens reais da Anthropic ficam em audit_logs.new_data.usage,
+  // com o nome do modelo efetivo da resposta (não mais hardcoded).
+  it('audit_log de rascunho e de ajuste traz usage e model da resposta da IA', async () => {
+    const { db, demandId } = seed()
+    ai.text = 'PEÇA 1'; ai.truncated = false
+    ai.usage = { input_tokens: 2000, output_tokens: 500, cache_creation_input_tokens: 0, cache_read_input_tokens: 100 }
+    ai.model = 'claude-sonnet-5-20261101'
+    await produceInitialDraft(db as never, demandId, uid())
+    expect(audit(db, 'ai_generate_draft')).toMatchObject({
+      model: 'claude-sonnet-5-20261101',
+      usage: { input_tokens: 2000, output_tokens: 500, cache_creation_input_tokens: 0, cache_read_input_tokens: 100 },
+    })
+
+    ai.text = 'PEÇA 2'; ai.truncated = false
+    ai.usage = { input_tokens: 3000, output_tokens: 700, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }
+    await produceAdjustment(db as never, demandId, uid())
+    expect(audit(db, 'ai_apply_adjustment')).toMatchObject({
+      model: 'claude-sonnet-5-20261101',
+      usage: { input_tokens: 3000, output_tokens: 700, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 },
+    })
   })
 })
 

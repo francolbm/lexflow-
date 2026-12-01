@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
-import { generateWithClaude } from '@/lib/ai/claude'
+import { generateWithClaudeDetailed, type ClaudeUsage } from '@/lib/ai/claude'
 import { extractProcessFiles, type ProcessSourceRef, type ProcessBlock } from '@/lib/ai/extract-process'
 import { z } from 'zod'
 
@@ -169,10 +169,10 @@ function mergeMaps(maps: ProcessMap[]): ProcessMap {
 // Chamada à IA para um único bloco.
 // ---------------------------------------------------------------------------
 
-async function readBlockWithClaude(block: ProcessBlock): Promise<ProcessMap> {
+async function readBlockWithClaude(block: ProcessBlock): Promise<{ map: ProcessMap; usage: ClaudeUsage; model: string }> {
   const userPrompt = `TRECHO DO PROCESSO (páginas ${block.pageStart}–${block.pageEnd} · ${block.sourceName}):\n\n${block.text}\n\nDevolva o JSON do mapa estruturado seguindo o schema exato.`
 
-  const raw = await generateWithClaude(SYSTEM_PROMPT, userPrompt)
+  const { text: raw, usage, model } = await generateWithClaudeDetailed(SYSTEM_PROMPT, userPrompt)
 
   // Sanitiza fences se vierem apesar da instrução.
   const cleaned = raw.trim().replace(/^```(?:json)?\s*/, '').replace(/\s*```$/, '')
@@ -182,23 +182,20 @@ async function readBlockWithClaude(block: ProcessBlock): Promise<ProcessMap> {
   } catch {
     throw new Error(`bloco ${block.index}: IA devolveu JSON inválido`)
   }
-  return ProcessMapSchema.parse(parsed)
+  return { map: ProcessMapSchema.parse(parsed), usage, model }
 }
 
 // ---------------------------------------------------------------------------
-// Estimativa de custo: `generateWithClaude` não devolve tokens_usage, então
-// aproximamos por chars/4 (regra prática do Claude tokenizer).
-//   Sonnet 4.5: US$ 3/M input · US$ 15/M output · USD→BRL ≈ 5,5
-// Devolve centavos de R$.
+// Cálculo de custo a partir do `usage` real da Anthropic (Task #25, Passo 1).
+//   Sonnet 5: US$ 3/M input · US$ 15/M output · USD→BRL ≈ 5,5
+// Devolve centavos de R$. O painel vai recalcular com constante central (lib/ai/pricing.ts
+// no Passo 2) — aqui mantemos a aritmética local só pra popular process_readings.cost_cents.
 // ---------------------------------------------------------------------------
 
-function estimateCostCents(inputChars: number, outputChars: number): {
-  tokensIn: number; tokensOut: number; cents: number
-} {
-  const tokensIn = Math.round(inputChars / 4)
-  const tokensOut = Math.round(outputChars / 4)
-  const cents = Math.round((tokensIn * 3 * 550 + tokensOut * 15 * 550) / 1_000_000)
-  return { tokensIn, tokensOut, cents }
+function costCents(usage: ClaudeUsage): number {
+  const tokensIn = usage.input_tokens + usage.cache_creation_input_tokens + usage.cache_read_input_tokens
+  const tokensOut = usage.output_tokens
+  return Math.round((tokensIn * 3 * 550 + tokensOut * 15 * 550) / 1_000_000)
 }
 
 // ---------------------------------------------------------------------------
@@ -343,32 +340,38 @@ export async function POST(request: NextRequest) {
     // Processa cada bloco sequencialmente
     try {
       const subMaps: ProcessMap[] = []
-      let totalInputChars = 0
-      let totalOutputChars = 0
+      const totalUsage: ClaudeUsage = {
+        input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0,
+      }
+      let effectiveModel = 'claude-sonnet-5'
       for (const block of extraction.blocks) {
-        totalInputChars += SYSTEM_PROMPT.length + block.text.length + 200
-        const map = await readBlockWithClaude(block)
-        const serialized = JSON.stringify(map)
-        totalOutputChars += serialized.length
+        const { map, usage, model } = await readBlockWithClaude(block)
+        totalUsage.input_tokens += usage.input_tokens
+        totalUsage.output_tokens += usage.output_tokens
+        totalUsage.cache_creation_input_tokens += usage.cache_creation_input_tokens
+        totalUsage.cache_read_input_tokens += usage.cache_read_input_tokens
+        if (model) effectiveModel = model
         subMaps.push(map)
       }
 
       const merged = mergeMaps(subMaps)
-      const { tokensIn, tokensOut, cents } = estimateCostCents(totalInputChars, totalOutputChars)
+      const cents = costCents(totalUsage)
 
       await service
         .from('process_readings')
         .update({
           map_json: merged,
           status: 'ready',
-          model: 'claude-sonnet-5',
-          tokens_input: tokensIn,
-          tokens_output: tokensOut,
+          model: effectiveModel,
+          tokens_input: totalUsage.input_tokens + totalUsage.cache_creation_input_tokens + totalUsage.cache_read_input_tokens,
+          tokens_output: totalUsage.output_tokens,
           cost_cents: cents,
         })
         .eq('id', readingId)
 
       // Auditoria (mesmo shape do generate-draft: entity + new_data)
+      // Task #25, Passo 1: persiste o `usage` real da Anthropic agregado pelos N blocos,
+      // com o nome do modelo efetivo. Painel de consumo lê daqui.
       await service.from('audit_logs').insert({
         organization_id: demand.organization_id,
         user_id: user.id,
@@ -380,6 +383,8 @@ export async function POST(request: NextRequest) {
           total_pages: extraction.totalPages,
           blocks: extraction.blocks.length,
           cost_cents: cents,
+          model: effectiveModel,
+          usage: totalUsage,
         },
       })
 
@@ -391,8 +396,8 @@ export async function POST(request: NextRequest) {
         total_pages: extraction.totalPages,
         total_chars: extraction.totalChars,
         blocks: extraction.blocks.length,
-        tokens_input: tokensIn,
-        tokens_output: tokensOut,
+        tokens_input: totalUsage.input_tokens + totalUsage.cache_creation_input_tokens + totalUsage.cache_read_input_tokens,
+        tokens_output: totalUsage.output_tokens,
         cost_cents: cents,
         extraction_errors: extraction.errors,
       })

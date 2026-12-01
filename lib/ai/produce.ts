@@ -1,6 +1,6 @@
 // Agente Produtor: gera o rascunho (briefing -> minuta) ou aplica o ajuste pedido pelo revisor.
 // Extraído das rotas /api/ai/* para servir ao assistente do escritório (v2) e ao Modo Suporte.
-import { generateWithClaudeDetailed, TRUNCATION_NOTICE } from '@/lib/ai/claude'
+import { generateWithClaudeDetailed, TRUNCATION_NOTICE, type ClaudeUsage } from '@/lib/ai/claude'
 import { extractSupportFilesText } from '@/lib/ai/extract-text'
 import { findMissingRequested } from '@/lib/ai/requested-values'
 import type { createServiceClient } from '@/lib/supabase/server'
@@ -183,6 +183,13 @@ function finalizeAiText(ai: { text: string; truncated: boolean }) {
   }
 }
 
+// Task #25 (Passo 1): resiliência — se a Anthropic devolver `usage` sem algum campo esperado
+// (ou se o modo simulado for ligado), o retorno de generateWithClaudeDetailed garante zeros.
+// Aqui só montamos o shape top-level em new_data pra padronizar a leitura do painel.
+function usageForAudit(usage: ClaudeUsage | undefined, model: string | undefined) {
+  return { usage: usage ?? { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }, model: model || 'claude-sonnet-5' }
+}
+
 /** Formata o mapa estruturado do Leitor de Processo como bloco de texto para o prompt. */
 export function formatProcessMapForPrompt(map: any): string {
   if (!map || typeof map !== 'object') return ''
@@ -252,10 +259,13 @@ export function formatProcessMapForPrompt(map: any): string {
 
 export interface ProduceResult { deliveryId: string; versionNo: number; text: string; truncated: boolean }
 
-/** Grava a nova versão (entrega interna, visible_to_client=false) + arquivo + audit_log. */
+/** Grava a nova versão (entrega interna, visible_to_client=false) + arquivo + audit_log.
+ *  `audit.ai` traz o `usage` cru e o nome do modelo da chamada à Anthropic — persistidos em
+ *  `audit_logs.new_data` para alimentar o painel de consumo (Task #25). */
 async function saveVersion(
   db: Db, demand: { id: string; organization_id: string }, userId: string, versionNo: number,
-  text: string, truncated: boolean, noteBase: string, audit: { action: string; previous?: Record<string, unknown>; extra: Record<string, unknown> },
+  text: string, truncated: boolean, noteBase: string,
+  audit: { action: string; previous?: Record<string, unknown>; extra: Record<string, unknown>; ai?: { usage: ClaudeUsage; model: string } },
 ): Promise<string> {
   const { data: delivery, error } = await db.from('deliveries').insert({
     demand_id: demand.id, organization_id: demand.organization_id, version_no: versionNo, delivered_by: userId,
@@ -274,10 +284,16 @@ async function saveVersion(
     delivery_id: delivery.id, organization_id: demand.organization_id, uploaded_by: userId, bucket_name: 'delivery-files',
     storage_path: filePath, original_name: `rascunho-ia-v${versionNo}.txt`, mime_type: 'text/plain',
   })
+  const aiBlock = audit.ai ? usageForAudit(audit.ai.usage, audit.ai.model) : usageForAudit(undefined, undefined)
   await db.from('audit_logs').insert({
     organization_id: demand.organization_id, user_id: userId, action: audit.action, entity: 'deliveries', entity_id: delivery.id,
     ...(audit.previous ? { previous_data: audit.previous } : {}),
-    new_data: { demand_id: demand.id, version_no: versionNo, model: 'claude-sonnet-5', was_truncated: truncated, ...audit.extra },
+    new_data: {
+      demand_id: demand.id, version_no: versionNo,
+      model: aiBlock.model, was_truncated: truncated,
+      usage: aiBlock.usage,
+      ...audit.extra,
+    },
   })
   return delivery.id
 }
@@ -330,7 +346,11 @@ Gere a minuta completa para este documento.`
   const versionNo = (count || 0) + 1
   const deliveryId = await saveVersion(db, demand, userId, versionNo, text, ai.truncated,
     'Rascunho gerado por IA — aguardando supervisão do assistente',
-    { action: 'ai_generate_draft', extra: { used_process_map: !!reading?.map_json, ...auditExtra } })
+    {
+      action: 'ai_generate_draft',
+      extra: { used_process_map: !!reading?.map_json, ...auditExtra },
+      ai: { usage: ai.usage, model: ai.model },
+    })
   return { deliveryId, versionNo, text, truncated: ai.truncated }
 }
 
@@ -408,6 +428,7 @@ Agora devolva a minuta completa, com o ajuste integralmente aplicado conforme pr
     {
       action: 'ai_apply_adjustment', previous: { previous_version: last.version_no },
       extra: { ...auditExtra, ...(missing.length ? { requested_values_missing: missing } : {}) },
+      ai: { usage: ai.usage, model: ai.model },
     })
   return { deliveryId, versionNo, text, truncated: ai.truncated }
 }

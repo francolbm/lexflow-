@@ -50,19 +50,49 @@ export const TRUNCATION_NOTICE =
   '\n\n[⚠️ TEXTO TRUNCADO - documento gerado excedeu limite de tokens. ' +
   'Operador deve solicitar continuação ou refazer com briefing mais objetivo.]'
 
-export interface ClaudeResult { text: string; truncated: boolean }
+// Payload `usage` da resposta da Anthropic. Gravamos cru em audit_logs.new_data
+// (Task #25, Passo 1): tokens reais, não estimativa, ficam disponíveis pra painel de consumo.
+export interface ClaudeUsage {
+  input_tokens: number
+  output_tokens: number
+  cache_creation_input_tokens: number
+  cache_read_input_tokens: number
+}
 
-/** Mantida para quem só quer o texto (ex.: read-process, que faz parse de JSON e não pode receber o aviso). */
+export interface ClaudeResult {
+  text: string
+  truncated: boolean
+  usage: ClaudeUsage
+  model: string
+}
+
+const ZERO_USAGE: ClaudeUsage = {
+  input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0,
+}
+
+function normalizeUsage(raw: unknown): ClaudeUsage {
+  const u = (raw ?? {}) as Record<string, unknown>
+  const n = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
+  return {
+    input_tokens: n(u.input_tokens),
+    output_tokens: n(u.output_tokens),
+    cache_creation_input_tokens: n(u.cache_creation_input_tokens),
+    cache_read_input_tokens: n(u.cache_read_input_tokens),
+  }
+}
+
+/** Mantida para quem só quer o texto (ex.: código legado). */
 export async function generateWithClaude(systemPrompt: string, userPrompt: string): Promise<string> {
   return (await generateWithClaudeDetailed(systemPrompt, userPrompt)).text
 }
 
-/** Igual a generateWithClaude, mas informa se a IA parou por limite de tokens (stop_reason = max_tokens). */
+/** Igual a generateWithClaude, mas informa se a IA parou por limite de tokens (stop_reason = max_tokens),
+ *  e devolve o payload `usage` da Anthropic + o nome do modelo efetivo da resposta. */
 export async function generateWithClaudeDetailed(systemPrompt: string, userPrompt: string): Promise<ClaudeResult> {
   // Interruptor de teste: pula a IA real e devolve uma minuta de exemplo.
   if (process.env.AI_MOCK === '1') {
     await new Promise((resolve) => setTimeout(resolve, 600))
-    return { text: draftSimulado(userPrompt), truncated: false }
+    return { text: draftSimulado(userPrompt), truncated: false, usage: ZERO_USAGE, model: MODEL }
   }
 
   const apiKey = process.env.ANTHROPIC_API_KEY
@@ -101,5 +131,10 @@ export async function generateWithClaudeDetailed(systemPrompt: string, userPromp
 
   const truncated = data.stop_reason === 'max_tokens'
   if (truncated) console.warn('[ai] resposta truncada por max_tokens (' + MAX_OUTPUT_TOKENS + ')')
-  return { text: textBlock.text as string, truncated }
+  return {
+    text: textBlock.text as string,
+    truncated,
+    usage: normalizeUsage(data.usage),
+    model: typeof data.model === 'string' && data.model.length > 0 ? data.model : MODEL,
+  }
 }
