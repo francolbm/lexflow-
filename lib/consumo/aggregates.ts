@@ -85,17 +85,14 @@ export function byOrganization(events: UsageEvent[], orgNames: Map<string, strin
     bucket.set(e.organization_id, b)
     total += c.brlCents
   }
-  const rows: OrgBreakdownRow[] = []
-  for (const [organization_id, b] of bucket) {
-    rows.push({
-      organization_id,
-      displayName: orgNames.get(organization_id) ?? 'Sem nome',
-      brlCents: b.brlCents,
-      tokens: b.tokens,
-      pecas: b.pecas,
-      percentOfTotal: total > 0 ? Math.round((b.brlCents / total) * 100) : 0,
-    })
-  }
+  const rows: OrgBreakdownRow[] = Array.from(bucket, ([organization_id, b]) => ({
+    organization_id,
+    displayName: orgNames.get(organization_id) ?? 'Sem nome',
+    brlCents: b.brlCents,
+    tokens: b.tokens,
+    pecas: b.pecas,
+    percentOfTotal: total > 0 ? Math.round((b.brlCents / total) * 100) : 0,
+  }))
   return rows.sort((a, b) => b.brlCents - a.brlCents)
 }
 
