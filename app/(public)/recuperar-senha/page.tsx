@@ -64,7 +64,7 @@ export default function RecuperarSenhaPage() {
                 </p>
                 <div className='mt-6'>
                   <Link href='/login'>
-                    <Button variant='outline' className='border-white/20 text-white hover:bg-white/10'>
+                    <Button className='gold-btn font-semibold py-5 text-base'>
                       Voltar ao Login
                     </Button>
                   </Link>
