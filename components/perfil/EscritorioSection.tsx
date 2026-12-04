@@ -27,7 +27,7 @@ function ResponsavelCard({ owner }: { owner: OfficeData['owner'] }) {
               O titular do escritório ({owner.fullName || 'sem nome'}) não tem OAB cadastrada.
               Contate o suporte em <span className="font-medium text-white select-all">suporte@pennajus.com</span>.
             </p>
-            <p className="text-xs text-red-200/70">Enquanto isso, os dados do escritório não podem ser salvos.</p>
+            <p className="text-xs text-red-200/70">A abertura de demandas ficará indisponível até o cadastro da OAB.</p>
           </div>
         </div>
       </div>
@@ -65,7 +65,6 @@ export function EscritorioSection({ office }: { office: OfficeData }) {
   })
   const [areas, setAreas] = useState<Set<LegalArea>>(new Set(office.areas))
   const [saving, setSaving] = useState(false)
-  const blocked = !office.owner.oabNumber
   const set = (k: keyof typeof f) => (ev: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setF((cur) => ({ ...cur, [k]: k === 'phone' ? formatPhone(ev.target.value) : k === 'cep' ? formatCep(ev.target.value) : ev.target.value }))
   const toggle = (a: LegalArea) => setAreas((cur) => {
@@ -76,7 +75,6 @@ export function EscritorioSection({ office }: { office: OfficeData }) {
 
   async function save(ev: React.FormEvent) {
     ev.preventDefault()
-    if (blocked) return
     if (f.name.trim().length < 2) {
       toast.add({ type: 'error', title: 'Informe o nome do escritório' })
       return
@@ -181,7 +179,7 @@ export function EscritorioSection({ office }: { office: OfficeData }) {
 
       <div className="flex flex-col items-end gap-2 border-t border-white/10 pt-4 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs text-gray-500">Identificador interno: <span className="font-mono text-gray-400">{office.org.slug}</span></p>
-        <Button type="submit" disabled={saving || blocked} data-save-office className="gold-btn font-semibold">
+        <Button type="submit" disabled={saving} data-save-office className="gold-btn font-semibold">
           {saving ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Salvando…</> : 'Salvar dados do escritório'}
         </Button>
       </div>
