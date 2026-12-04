@@ -24,6 +24,13 @@ interface UploadedFile {
   size: number
 }
 
+const URGENCY_OPTIONS = [
+  { value: 'low',    label: '🟢 Baixa – sem prazo imediato' },
+  { value: 'medium', label: '🔵 Média – prazo normal' },
+  { value: 'high',   label: '🟡 Alta – prazo curto' },
+  { value: 'urgent', label: '🔴 Urgente – prazo imediato' },
+]
+
 export function NovaDemandaForm({ userId, orgId }: NovaDemandaFormProps) {
   const router = useRouter()
   const [step, setStep] = useState(1)
@@ -260,7 +267,9 @@ export function NovaDemandaForm({ userId, orgId }: NovaDemandaFormProps) {
                 <Label className="text-gray-300 text-sm">Área do Direito <span className="text-red-400">*</span></Label>
                 <Select value={formData.area_of_law} onValueChange={(v) => handleChange('area_of_law', v)}>
                   <SelectTrigger className="bg-white/5 border-white/20 text-white focus:ring-2 focus:ring-yellow-500/50 focus:border-yellow-500/50">
-                    <SelectValue placeholder="Selecione..." />
+                    <SelectValue placeholder="Selecione...">
+                      {(v: unknown) => LEGAL_AREAS.find(a => a.slug === v)?.label ?? 'Selecione...'}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent className="bg-slate-900 border-white/20 text-white shadow-xl" style={{ backgroundColor: '#0d1f38', border: '1px solid rgba(255,255,255,0.15)' }}>
                     {LEGAL_AREAS.map(a => (
@@ -282,13 +291,14 @@ export function NovaDemandaForm({ userId, orgId }: NovaDemandaFormProps) {
               <Label className="text-gray-300 text-sm">Urgência</Label>
               <Select value={formData.urgency} onValueChange={(v) => handleChange('urgency', v)}>
                 <SelectTrigger className="bg-white/5 border-white/20 text-white">
-                  <SelectValue />
+                  <SelectValue>
+                    {(v: unknown) => URGENCY_OPTIONS.find(o => o.value === v)?.label ?? 'Selecione...'}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="low">🟢 Baixa – sem prazo imediumto</SelectItem>
-                  <SelectItem value="medium">🔵 Média – prazo normal</SelectItem>
-                  <SelectItem value="high">🟡 Alta – prazo curto</SelectItem>
-                  <SelectItem value="urgent">🔴 Urgente – prazo imediumto</SelectItem>
+                  {URGENCY_OPTIONS.map(o => (
+                    <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>

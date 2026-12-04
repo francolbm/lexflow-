@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { Card, CardContent } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
+import { DemandStatusBadge } from '@/components/demandas/DemandStatusBadge'
 import { Users, Building2, FileText, TrendingUp, CheckCircle, Clock, AlertTriangle } from 'lucide-react'
 
 export default async function MetricasPage() {
@@ -168,9 +168,7 @@ export default async function MetricasPage() {
                     <p className="text-white text-sm font-medium">{d.title}</p>
                     <p className="text-gray-500 text-xs mt-0.5">{(d.profiles as any)?.full_name || '—'} · {d.demand_type}</p>
                   </div>
-                  <Badge className="text-xs border-0" style={{ backgroundColor: '#d4af3720', color: '#d4af37' }}>
-                    {d.status.replace(/_/g, ' ')}
-                  </Badge>
+                  <DemandStatusBadge status={d.status} />
                 </div>
               ))}
             </div>
