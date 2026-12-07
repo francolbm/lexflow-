@@ -70,6 +70,80 @@ describe('FIX B — anti-invenção nos dois prompts (DRAFT + ADJUST)', () => {
   })
 })
 
+// Task #27 (05/12): Regras E, I, J + Glossário ditados pelo Dr. Gabriel na sessão #1 do Jurista Treinador.
+describe('Task #27 — Regra E (aterrissagem de conceitos indeterminados) nos dois prompts', () => {
+  it('ambos exigem aterrissar conceito indeterminado em fato concreto do briefing (fundamento 489 §1º CPC + 20 LINDB)', () => {
+    for (const p of [DRAFT_SYSTEM_PROMPT, ADJUST_SYSTEM_PROMPT]) {
+      expect(p).toContain('ATERRISSAGEM OBRIGATÓRIA DE CONCEITOS JURÍDICOS INDETERMINADOS')
+      expect(p).toMatch(/boa-fé objetiva[\s\S]*função social[\s\S]*dignidade/)
+      expect(p).toContain('PROIBIDO: invocar conceito indeterminado em abstrato')
+      expect(p).toMatch(/OBRIGATÓRIO: conectar o conceito a elemento fático concreto/)
+      expect(p).toContain('data, prova, comportamento, documento, conduta específica')
+    }
+  })
+})
+
+describe('Task #27 — Regra I (ordem de verificação do regime jurídico) nos dois prompts', () => {
+  it('ambos trazem os 4 passos: regime → CF → lei especial → CC subsidiário, com leis especiais citadas', () => {
+    for (const p of [DRAFT_SYSTEM_PROMPT, ADJUST_SYSTEM_PROMPT]) {
+      expect(p).toContain('ORDEM OBRIGATÓRIA DE VERIFICAÇÃO DO REGIME JURÍDICO APLICÁVEL')
+      expect(p).toMatch(/1\. IDENTIFICAR REGIME JURÍDICO/)
+      expect(p).toMatch(/2\. CHECAR INCIDÊNCIA DA CONSTITUIÇÃO FEDERAL/)
+      expect(p).toMatch(/3\. VERIFICAR LEI ESPECIAL APLICÁVEL/)
+      expect(p).toMatch(/4\. APLICAR CÓDIGO CIVIL EM PONTOS GERAIS OU SUBSIDIÁRIOS/)
+      // leis especiais exemplificadas
+      expect(p).toMatch(/CDC.*8\.078/)
+      expect(p).toMatch(/ECA.*8\.069/)
+      expect(p).toMatch(/LBI.*13\.146/)
+      expect(p).toMatch(/Lei de Locações.*8\.245/)
+      expect(p).toMatch(/Estatuto do Idoso.*10\.741/)
+      expect(p).toContain('uma lei por TESE')
+    }
+  })
+})
+
+describe('Task #27 — Regra J (roteiro de conflito entre normas) nos dois prompts', () => {
+  it('ambos trazem as 4 etapas + presunção pró-especial-anterior + proibição do aforismo automático', () => {
+    for (const p of [DRAFT_SYSTEM_PROMPT, ADJUST_SYSTEM_PROMPT]) {
+      expect(p).toContain('ROTEIRO OBRIGATÓRIO DE CONFLITO ENTRE NORMAS')
+      expect(p).toMatch(/1\. IDENTIFICAÇÃO DO VÍNCULO/)
+      expect(p).toMatch(/2\. REVOGAÇÃO EXPRESSA OU INTEGRAL/)
+      expect(p).toMatch(/3\. COMPATIBILIDADE E ESPECIALIDADE/)
+      expect(p).toMatch(/4\. FINALIDADE, EFEITOS E COERÊNCIA/)
+      expect(p).toContain('INCIDENTE DE INCONSTITUCIONALIDADE')
+      expect(p).toContain('lex posterior derogat')
+      expect(p).toMatch(/especial anterior PERMANECE EM VIGOR/)
+      expect(p).toMatch(/NÃO HÁ hierarquia/)
+    }
+  })
+})
+
+describe('Task #27 — Glossário técnico (subsidiário vs supletivo vs subsidiariedade)', () => {
+  it('ambos trazem as 4 definições e a regra dura de não-sinônimo', () => {
+    for (const p of [DRAFT_SYSTEM_PROMPT, ADJUST_SYSTEM_PROMPT]) {
+      expect(p).toContain('GLOSSÁRIO JURÍDICO TÉCNICO')
+      expect(p).toContain('PEDIDO PRINCIPAL')
+      expect(p).toContain('PEDIDO SUBSIDIÁRIO')
+      expect(p).toContain('APLICAÇÃO SUPLETIVA')
+      expect(p).toContain('SUBSIDIARIEDADE (das fontes)')
+      expect(p).toMatch(/NÃO são sinônimos/)
+      expect(p).toMatch(/JAMAIS usar\s+"subsidiário" para significar "complementar/)
+    }
+  })
+})
+
+// Regressão: as novas regras não podem contaminar o teste da 8-bis (item 8 proíbe percentual até REGRAS COMPLEMENTARES).
+describe('Task #27 — regressão: novas regras ficam depois de REGRAS COMPLEMENTARES no ADJUST', () => {
+  it('Regras E/I/J/Glossário não aparecem no slice do item 8 (antes de REGRAS COMPLEMENTARES)', () => {
+    const item8 = ADJUST_SYSTEM_PROMPT.slice(
+      ADJUST_SYSTEM_PROMPT.indexOf('8. PERCENTUAIS'), ADJUST_SYSTEM_PROMPT.indexOf('REGRAS COMPLEMENTARES'))
+    expect(item8).not.toContain('ATERRISSAGEM')
+    expect(item8).not.toContain('REGIME JURÍDICO')
+    expect(item8).not.toContain('CONFLITO ENTRE NORMAS')
+    expect(item8).not.toContain('GLOSSÁRIO')
+  })
+})
+
 describe('guardAgainstAiNotes', () => {
   it('sem marcadores o texto volta idêntico ([A COMPLETAR], aviso de truncamento e português legítimo)', () => {
     const t = 'Diante de todo: o exposto.\nDO MÉTODO: perícia.\nCPF: [A COMPLETAR]\nQuanto à observação feita pelo réu.\n\n\n---\n' + TRUNCATION_NOTICE
