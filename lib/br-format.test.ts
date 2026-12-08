@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isValidCnpj, maskCnpj, maskCep, formatBRL, onlyDigits, UFS } from './br-format'
+import { isValidCnpj, isValidCpf, maskCnpj, maskCpf, maskCep, formatBRL, onlyDigits, UFS } from './br-format'
 
 describe('isValidCnpj', () => {
   it('valida pelos dígitos verificadores, com e sem máscara', () => {
@@ -16,6 +16,22 @@ describe('isValidCnpj', () => {
   })
 })
 
+describe('isValidCpf', () => {
+  it('valida pelos dígitos verificadores, com e sem máscara', () => {
+    expect(isValidCpf('111.444.777-35')).toBe(true)
+    expect(isValidCpf('52998224725')).toBe(true)
+    expect(isValidCpf('111.444.777-36')).toBe(false)
+    expect(isValidCpf('52998224720')).toBe(false)
+  })
+  it('recusa tamanho errado, vazio, não-dígitos e sequências repetidas', () => {
+    expect(isValidCpf('')).toBe(false)
+    expect(isValidCpf('123')).toBe(false)
+    expect(isValidCpf('00000000000')).toBe(false)
+    expect(isValidCpf('11111111111')).toBe(false)
+    expect(isValidCpf('abc.def.ghi-jk')).toBe(false)
+  })
+})
+
 describe('máscaras', () => {
   it('maskCnpj é progressiva e corta no tamanho', () => {
     expect(maskCnpj('')).toBe('')
@@ -27,6 +43,15 @@ describe('máscaras', () => {
     expect(maskCnpj('11.222.333/0001-81999')).toBe('11.222.333/0001-81')
     expect(maskCnpj('ab11x')).toBe('11')
   })
+  it('maskCpf é progressiva e corta no tamanho', () => {
+    expect(maskCpf('')).toBe('')
+    expect(maskCpf('123')).toBe('123')
+    expect(maskCpf('123456')).toBe('123.456')
+    expect(maskCpf('123456789')).toBe('123.456.789')
+    expect(maskCpf('12345678901')).toBe('123.456.789-01')
+    expect(maskCpf('123.456.789-01999')).toBe('123.456.789-01')
+    expect(maskCpf('ab11x2233')).toBe('112.233')
+  })
   it('maskCep é progressiva e corta no tamanho', () => {
     expect(maskCep('01310')).toBe('01310')
     expect(maskCep('01310000')).toBe('01310-000')
@@ -34,6 +59,7 @@ describe('máscaras', () => {
   })
   it('é idempotente: mascarar o já mascarado não muda nada', () => {
     expect(maskCnpj(maskCnpj('11222333000181'))).toBe('11.222.333/0001-81')
+    expect(maskCpf(maskCpf('12345678901'))).toBe('123.456.789-01')
     expect(maskCep(maskCep('01310000'))).toBe('01310-000')
   })
 })
