@@ -13,7 +13,7 @@ import { DeleteRequestButton } from '@/components/demandas/DeleteRequestButton'
 export default async function DemandasPage({
   searchParams,
 }: {
-  searchParams: { status?: string; area?: string }
+  searchParams: { status?: string; area?: string; busca?: string }
 }) {
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -46,14 +46,25 @@ export default async function DemandasPage({
     due_at: string | null
     file_count: number
     has_deletion_request: boolean
+    cliente: { nome: string; cpf_ou_cnpj_formatado: string | null } | null
   }> = []
 
   if (orgId) {
     let query = supabase
       .from('demands')
-      .select('id, title, demand_type, area_of_law, status, urgency, created_at, due_at')
+      .select('id, title, demand_type, area_of_law, status, urgency, created_at, due_at, cliente:clients(nome, cpf_ou_cnpj_formatado)')
       .eq('organization_id', orgId)
       .order('created_at', { ascending: false })
+
+    if (searchParams.busca) {
+      const b = searchParams.busca
+      const digits = b.replace(/\D/g, '')
+      if (digits.length >= 3) {
+        query = query.ilike('clients.cpf_ou_cnpj', `${digits}%`)
+      } else {
+        query = query.or(`title.ilike.%${b}%,case_number.ilike.%${b}%`)
+      }
+    }
 
     if (searchParams.area) {
       query = query.eq('area_of_law', searchParams.area)
@@ -86,12 +97,17 @@ export default async function DemandasPage({
     }
     
     // Build demands with all info
-    demands = (data || []).map(d => ({ 
-      ...d, 
-      status: d.status as DemandStatus,
-      file_count: fileCounts[d.id] || 0,
-      has_deletion_request: d.status === 'deletion_requested'
-    }))
+    demands = (data || []).map(d => {
+      const raw = (d as unknown as { cliente?: { nome: string; cpf_ou_cnpj_formatado: string | null } | { nome: string; cpf_ou_cnpj_formatado: string | null }[] | null }).cliente
+      const cl = Array.isArray(raw) ? (raw[0] ?? null) : (raw ?? null)
+      return {
+        ...d,
+        status: d.status as DemandStatus,
+        file_count: fileCounts[d.id] || 0,
+        has_deletion_request: d.status === 'deletion_requested',
+        cliente: cl,
+      }
+    })
   }
 
   const statuses: DemandStatus[] = [
@@ -131,6 +147,20 @@ export default async function DemandasPage({
             </Button>
           </Link>
         </div>
+
+        {/* Busca ampla */}
+        <form action="/demandas" method="get" className="mb-4">
+          <input
+            type="text"
+            name="busca"
+            defaultValue={searchParams.busca ?? ''}
+            placeholder="Buscar por cliente, título ou nº do processo"
+            className="w-full rounded-md border border-white/10 bg-[#0a192f] px-3 py-2 text-sm text-white placeholder:text-gray-500"
+            data-demandas-busca
+          />
+          {searchParams.status && <input type="hidden" name="status" value={searchParams.status} />}
+          {searchParams.area && <input type="hidden" name="area" value={searchParams.area} />}
+        </form>
 
         {/* Filters */}
         <div className="flex flex-wrap gap-2 mb-6">
@@ -202,6 +232,11 @@ export default async function DemandasPage({
                           {demand.title}
                         </p>
                       </div>
+                      {demand.cliente && (
+                        <p className="text-gray-500 text-xs mt-0.5 truncate" data-cliente-row>
+                          {demand.cliente.nome}{demand.cliente.cpf_ou_cnpj_formatado ? ` · ${demand.cliente.cpf_ou_cnpj_formatado}` : ''}
+                        </p>
+                      )}
                       <div className="flex items-center gap-2 mt-1 md:hidden">
                         <DemandStatusBadge status={demand.status} hasDeletionRequest={demand.has_deletion_request} />
                         <span className="text-gray-600 text-xs">{demand.demand_type}</span>

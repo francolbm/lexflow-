@@ -12,6 +12,8 @@ import { createClient } from '@/lib/supabase/client'
 import { DEMAND_TYPES, LEGAL_AREAS, DEMAND_TYPE_MAP, URGENCY_MAP } from '@/lib/types'
 import { QUOTA_ERROR } from '@/lib/quota'
 import { Loader2, ChevronRight, ChevronLeft, Upload, X, FileText, CheckCircle } from 'lucide-react'
+import { ClientPicker } from '@/components/clientes/ClientPicker'
+import type { ClienteRow } from '@/lib/clientes'
 
 interface NovaDemandaFormProps {
   userId: string
@@ -40,6 +42,8 @@ export function NovaDemandaForm({ userId, orgId }: NovaDemandaFormProps) {
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([])
   const [pendingFiles, setPendingFiles] = useState<UploadedFile[]>([])
   const [submitted, setSubmitted] = useState(false)
+
+  const [cliente, setCliente] = useState<ClienteRow | null>(null)
 
   const [formData, setFormData] = useState({
     title: '',
@@ -92,6 +96,7 @@ export function NovaDemandaForm({ userId, orgId }: NovaDemandaFormProps) {
   }
 
   function validateStep1() {
+    if (!cliente) { setError('Selecione o cliente desta demanda.'); return false }
     if (!formData.title.trim()) { setError('Título é obrigatório.'); return false }
     if (!formData.demand_type) { setError('Tipo de documento é obrigatório.'); return false }
     if (!formData.area_of_law) { setError('Área do Direito é obrigatória.'); return false }
@@ -131,6 +136,7 @@ export function NovaDemandaForm({ userId, orgId }: NovaDemandaFormProps) {
       .insert({
         organization_id: orgId,
         created_by: userId,
+        cliente_id: cliente?.id ?? null,
         title: formData.title,
         demand_type: DEMAND_TYPE_MAP[formData.demand_type] || formData.demand_type,
         area_of_law: formData.area_of_law,
@@ -238,6 +244,11 @@ export function NovaDemandaForm({ userId, orgId }: NovaDemandaFormProps) {
             <CardTitle className="text-white text-lg">Informações Básicas</CardTitle>
           </CardHeader>
           <CardContent className="space-y-5">
+            <div className="space-y-2">
+              <Label className="text-gray-300 text-sm">Cliente <span className="text-red-400">*</span></Label>
+              <ClientPicker value={cliente} onChange={setCliente} />
+            </div>
+
             <div className="space-y-2">
               <Label className="text-gray-300 text-sm">Título da demanda <span className="text-red-400">*</span></Label>
               <Input
