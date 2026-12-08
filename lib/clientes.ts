@@ -1,0 +1,210 @@
+// Helpers da Carteira de Clientes. Puros em `normalize/list/map`; o CRUD usa SupabaseLike
+// mínimo pra manter testabilidade sem mockar o cliente inteiro.
+
+import { isValidCpf, isValidCnpj, maskCpf, maskCnpj, onlyDigits } from './br-format'
+
+export type TipoPessoa = 'PF' | 'PJ'
+export type ClienteStatus = 'ativo' | 'inativo' | 'arquivado'
+
+export interface ClienteInput {
+  tipoPessoa: TipoPessoa
+  nome: string
+  cpfOuCnpj: string
+  email?: string
+  telefone?: string
+  enderecoCompleto?: string
+  notasInternas?: string
+}
+
+export interface ClienteRow {
+  id: string
+  organization_id: string
+  tipo_pessoa: TipoPessoa
+  nome: string
+  cpf_ou_cnpj: string
+  cpf_ou_cnpj_formatado: string | null
+  email: string | null
+  telefone: string | null
+  endereco_completo: string | null
+  notas_internas: string | null
+  status: ClienteStatus
+  created_at: string
+  updated_at: string
+}
+
+export type ClienteError =
+  | { kind: 'validation'; field: 'nome' | 'cpf_ou_cnpj' | 'tipo_pessoa' | 'email' | 'status' }
+  | { kind: 'duplicate' }
+  | { kind: 'not_found' }
+  | { kind: 'forbidden' }
+  | { kind: 'unknown' }
+
+type NormalizedInsert = {
+  tipo_pessoa: TipoPessoa
+  nome: string
+  cpf_ou_cnpj: string
+  cpf_ou_cnpj_formatado: string
+  email: string | null
+  telefone: string | null
+  endereco_completo: string | null
+  notas_internas: string | null
+}
+
+export function normalizeClienteInput(input: ClienteInput): { ok: true; value: NormalizedInsert } | { ok: false; error: ClienteError } {
+  const nome = (input.nome ?? '').trim()
+  if (!nome) return { ok: false, error: { kind: 'validation', field: 'nome' } }
+
+  const digits = onlyDigits(input.cpfOuCnpj ?? '')
+  if (input.tipoPessoa === 'PF') {
+    if (digits.length !== 11 || !isValidCpf(digits)) return { ok: false, error: { kind: 'validation', field: 'cpf_ou_cnpj' } }
+  } else if (input.tipoPessoa === 'PJ') {
+    if (digits.length !== 14 || !isValidCnpj(digits)) return { ok: false, error: { kind: 'validation', field: 'cpf_ou_cnpj' } }
+  } else {
+    return { ok: false, error: { kind: 'validation', field: 'tipo_pessoa' } }
+  }
+
+  const email = (input.email ?? '').trim()
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: { kind: 'validation', field: 'email' } }
+
+  return {
+    ok: true,
+    value: {
+      tipo_pessoa: input.tipoPessoa,
+      nome,
+      cpf_ou_cnpj: digits,
+      cpf_ou_cnpj_formatado: input.tipoPessoa === 'PF' ? maskCpf(digits) : maskCnpj(digits),
+      email: email || null,
+      telefone: (input.telefone ?? '').trim() || null,
+      endereco_completo: (input.enderecoCompleto ?? '').trim() || null,
+      notas_internas: (input.notasInternas ?? '').trim() || null,
+    },
+  }
+}
+
+export function mapInsertError(err: { code?: string } | null | undefined): ClienteError {
+  if (err?.code === '23505') return { kind: 'duplicate' }
+  return { kind: 'unknown' }
+}
+
+export interface ClienteFilters {
+  status?: ClienteStatus
+  tipo?: TipoPessoa
+  busca?: string
+  page?: number
+  pageSize?: number
+}
+
+export interface ClienteListQuery {
+  status: ClienteStatus[]
+  tipo?: TipoPessoa
+  cpfPrefix?: string
+  nomePrefix?: string
+  offset: number
+  limit: number
+}
+
+export function listClientesQueryFromFilters(f: ClienteFilters): ClienteListQuery {
+  const status: ClienteStatus[] = f.status ? [f.status] : ['ativo', 'inativo']
+  const pageSize = Math.max(1, Math.min(100, f.pageSize ?? 25))
+  const page = Math.max(1, f.page ?? 1)
+  const busca = (f.busca ?? '').trim()
+  const digits = onlyDigits(busca)
+  const hasDigits = digits.length > 0 && digits.length >= Math.max(1, Math.floor(busca.length * 0.5))
+  return {
+    status,
+    tipo: f.tipo,
+    cpfPrefix: hasDigits ? digits : undefined,
+    nomePrefix: !hasDigits && busca ? busca.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '') : undefined,
+    offset: (page - 1) * pageSize,
+    limit: pageSize,
+  }
+}
+
+// SupabaseLike mínimo (query builder chain). Mantém testes puros.
+interface InsertOp { select: (cols: string) => { single: () => Promise<{ data: { id: string } | null; error: { code?: string } | null }> } }
+interface SelectOp {
+  in: (col: string, vals: unknown[]) => SelectOp
+  eq: (col: string, val: unknown) => SelectOp
+  ilike: (col: string, pattern: string) => SelectOp
+  range: (from: number, to: number) => SelectOp
+  order: (col: string, opts?: { ascending: boolean }) => Promise<{ data: ClienteRow[] | null; count: number | null; error: { code?: string } | null }>
+}
+interface SupabaseLike {
+  from: (table: 'clients') => {
+    insert: (row: Record<string, unknown>) => InsertOp
+    select: (cols: string, opts?: { count?: 'exact' }) => SelectOp
+  }
+}
+
+export async function createCliente(
+  service: SupabaseLike,
+  organizationId: string,
+  actorId: string,
+  input: ClienteInput,
+): Promise<{ ok: true; id: string } | { ok: false; error: ClienteError }> {
+  const norm = normalizeClienteInput(input)
+  if (!norm.ok) return norm
+  const row = { ...norm.value, organization_id: organizationId, created_by: actorId, updated_by: actorId }
+  const { data, error } = await service.from('clients').insert(row).select('id').single()
+  if (error) return { ok: false, error: mapInsertError(error) }
+  if (!data) return { ok: false, error: { kind: 'unknown' } }
+  return { ok: true, id: data.id }
+}
+
+export type ClienteAccess =
+  | { kind: 'operator'; organizationId: string; userId: string }
+  | { kind: 'unauthenticated' }
+  | { kind: 'forbidden'; reason: 'jurista_treinador' | 'no_org' | 'readonly' }
+
+export interface HandlerResult { status: number; body: unknown }
+
+const ERR_VALIDATION: Record<string, string> = {
+  nome: 'Nome é obrigatório.',
+  cpf_ou_cnpj: 'CPF ou CNPJ inválido.',
+  tipo_pessoa: 'Tipo de pessoa inválido.',
+  email: 'E-mail inválido.',
+  status: 'Status inválido.',
+}
+
+export async function handleCreateCliente(
+  service: SupabaseLike,
+  access: ClienteAccess,
+  input: ClienteInput,
+): Promise<HandlerResult> {
+  if (access.kind === 'unauthenticated') return { status: 401, body: { error: 'Não autenticado.' } }
+  if (access.kind === 'forbidden') return { status: 403, body: { error: 'Acesso negado.', reason: access.reason } }
+
+  const r = await createCliente(service, access.organizationId, access.userId, input)
+  if (r.ok) return { status: 201, body: { id: r.id } }
+  if (r.error.kind === 'validation') return { status: 400, body: { error: ERR_VALIDATION[r.error.field], field: r.error.field } }
+  if (r.error.kind === 'duplicate') return { status: 409, body: { error: 'Já existe cliente com este CPF/CNPJ neste escritório.' } }
+  return { status: 500, body: { error: 'Erro inesperado ao criar cliente.' } }
+}
+
+export async function handleListClientes(
+  service: SupabaseLike,
+  access: ClienteAccess,
+  filters: ClienteFilters,
+): Promise<HandlerResult> {
+  if (access.kind === 'unauthenticated') return { status: 401, body: { error: 'Não autenticado.' } }
+  if (access.kind === 'forbidden') return { status: 403, body: { error: 'Acesso negado.', reason: access.reason } }
+  const { rows, total } = await listClientes(service, access.organizationId, filters)
+  return { status: 200, body: { rows, total } }
+}
+
+export async function listClientes(
+  service: SupabaseLike,
+  organizationId: string,
+  filters: ClienteFilters,
+): Promise<{ rows: ClienteRow[]; total: number }> {
+  const q = listClientesQueryFromFilters(filters)
+  let query = service.from('clients')
+    .select('*', { count: 'exact' })
+    .eq('organization_id', organizationId)
+    .in('status', q.status)
+  if (q.tipo) query = query.eq('tipo_pessoa', q.tipo)
+  if (q.cpfPrefix) query = query.ilike('cpf_ou_cnpj', `${q.cpfPrefix}%`)
+  if (q.nomePrefix) query = query.ilike('nome_normalized', `%${q.nomePrefix}%`)
+  const { data, count } = await query.range(q.offset, q.offset + q.limit - 1).order('nome', { ascending: true })
+  return { rows: data ?? [], total: count ?? 0 }
+}
