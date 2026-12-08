@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Scale, LayoutDashboard, FileText, PlusCircle, CreditCard, UserRound, LogOut, X, Building2 } from 'lucide-react'
+import { Scale, LayoutDashboard, FileText, PlusCircle, CreditCard, UserRound, LogOut, X, Building2, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -20,6 +20,7 @@ const navItems = [
   { href: '/dashboard', label: 'Visão Geral', icon: LayoutDashboard },
   { href: '/demandas', label: 'Minhas Demandas', icon: FileText },
   { href: '/demandas/nova', label: 'Nova Solicitação', icon: PlusCircle },
+  { href: '/clientes', label: 'Clientes', icon: Users },
   { href: '/assinatura', label: 'Assinatura', icon: CreditCard },
   { href: '/perfil', label: 'Meu perfil', icon: UserRound },
 ]
