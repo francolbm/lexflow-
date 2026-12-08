@@ -62,7 +62,7 @@ export function PerfilSections({ profile, avatarUrl, roleLabel, billing, office 
         {section('foto', 'Foto de perfil', Camera, <AvatarSection profile={profile} initialUrl={avatarUrl} />)}
         {section('dados', 'Dados pessoais', UserRound, <DadosSection profile={profile} roleLabel={roleLabel} />)}
         {section('seguranca', 'Segurança', ShieldCheck, <SegurancaSection email={profile.email} billing={billing} />)}
-        {office?.canEdit && section('logo', 'Logo do escritório', ImageIcon, <LogoSection office={office} />)}
+        {office?.canEdit && section('logo', 'Identidade visual', ImageIcon, <LogoSection office={office} />)}
         {office?.canEdit && section('escritorio', 'Dados do escritório', Building2, <EscritorioSection office={office} />)}
         {office && section('membros', 'Membros do escritório', Users, <MembrosSection office={office} />)}
       </div>

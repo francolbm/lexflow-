@@ -75,7 +75,7 @@ export async function loadOfficeData(userId: string): Promise<OfficeData | null>
   const orgId = access.orgId
 
   const [{ data: org }, { data: end }, { data: areas }, { data: owner }, { data: members }] = await Promise.all([
-    service.from('organizations').select('name, slug, phone, logo_url').eq('id', orgId).single(),
+    service.from('organizations').select('name, slug, phone, logo_url, cor_primaria, nome_fantasia_pdf').eq('id', orgId).single(),
     service.from('endereco').select('*').eq('organization_id', orgId).maybeSingle(),
     service.from('organization_areas').select('area').eq('organization_id', orgId),
     service.from('profiles').select('full_name, oab_number, oab_uf, oab_verified').eq('id', ownerId).single(),
@@ -102,7 +102,11 @@ export async function loadOfficeData(userId: string): Promise<OfficeData | null>
     canEdit: access.canEdit,
     canRemoveMembers: access.canRemoveMembers,
     viewerId: userId,
-    org: { name: org.name, slug: org.slug, phone: s(org.phone), hasLogo: !!org.logo_url },
+    org: {
+      name: org.name, slug: org.slug, phone: s(org.phone), hasLogo: !!org.logo_url,
+      corPrimaria: (org as { cor_primaria?: string | null }).cor_primaria ?? null,
+      nomeFantasiaPdf: (org as { nome_fantasia_pdf?: string | null }).nome_fantasia_pdf ?? null,
+    },
     logoUrl: access.canEdit ? await getLogoUrl(service, org.logo_url) : null,
     endereco: {
       cnpj: s(end?.cnpj), razao_social: s(end?.razao_social), cep: s(end?.cep), logradouro: s(end?.logradouro),

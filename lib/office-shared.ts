@@ -28,7 +28,7 @@ export interface OfficeData {
   canEdit: boolean
   canRemoveMembers: boolean
   viewerId: string
-  org: { name: string; slug: string; phone: string; hasLogo: boolean }
+  org: { name: string; slug: string; phone: string; hasLogo: boolean; corPrimaria: string | null; nomeFantasiaPdf: string | null }
   logoUrl: string | null
   endereco: {
     cnpj: string; razao_social: string; cep: string; logradouro: string; numero: string
