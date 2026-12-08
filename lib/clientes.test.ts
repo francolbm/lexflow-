@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { normalizeClienteInput, listClientesQueryFromFilters, mapInsertError, handleCreateCliente, handleListClientes } from './clientes'
+import { normalizeClienteInput, listClientesQueryFromFilters, mapInsertError, handleCreateCliente, handleListClientes, handleGetCliente, handlePatchCliente, handleReport } from './clientes'
 
 describe('normalizeClienteInput', () => {
   it('normaliza CPF (PF) com dígitos e gera formatado', () => {
@@ -154,6 +154,115 @@ describe('handleCreateCliente', () => {
       tipoPessoa: 'PF', nome: 'João', cpfOuCnpj: '111.444.777-35',
     })
     expect(res.status).toBe(403)
+  })
+})
+
+function makeGetService(row: unknown | null) {
+  const chain: Record<string, unknown> = {}
+  chain.eq = () => chain
+  chain.maybeSingle = async () => ({ data: row, error: null })
+  return { from: () => ({ select: () => chain }) }
+}
+
+function makePatchService(updated: unknown | null, selectRow: unknown | null = { id: 'c1', organization_id: 'org-1', status: 'ativo' }) {
+  const getChain: Record<string, unknown> = {}
+  getChain.eq = () => getChain
+  getChain.maybeSingle = async () => ({ data: selectRow, error: null })
+
+  const updateChain: Record<string, unknown> = {}
+  updateChain.eq = () => updateChain
+  updateChain.select = () => ({ single: async () => ({ data: updated, error: null }) })
+
+  return {
+    from: () => ({
+      select: () => getChain,
+      update: () => updateChain,
+    }),
+  }
+}
+
+function makeReportService(demands: { status: string; created_at: string }[]) {
+  const chain: Record<string, unknown> = {}
+  chain.eq = () => chain
+  chain.order = async () => ({ data: demands, error: null })
+  return { from: () => ({ select: () => chain }) }
+}
+
+describe('handleGetCliente', () => {
+  const okAccess = { kind: 'operator' as const, organizationId: 'org-1', userId: 'user-1' }
+
+  it('GET 200 quando cliente da mesma org', async () => {
+    const svc = makeGetService({ id: 'c1', organization_id: 'org-1', nome: 'X' })
+    const res = await handleGetCliente(svc as never, okAccess, 'c1')
+    expect(res.status).toBe(200)
+  })
+
+  it('GET 404 quando cliente é de outra org (não vaza existência)', async () => {
+    // RLS esconde, maybeSingle devolve null
+    const svc = makeGetService(null)
+    const res = await handleGetCliente(svc as never, okAccess, 'c-outra')
+    expect(res.status).toBe(404)
+  })
+
+  it('GET 403 jurista_treinador', async () => {
+    const svc = makeGetService(null)
+    const res = await handleGetCliente(svc as never, { kind: 'forbidden', reason: 'jurista_treinador' }, 'c1')
+    expect(res.status).toBe(403)
+  })
+})
+
+describe('handlePatchCliente', () => {
+  const adminAccess = { kind: 'operator' as const, organizationId: 'org-1', userId: 'user-1', role: 'admin' as const }
+  const assistentAccess = { kind: 'operator' as const, organizationId: 'org-1', userId: 'u2', role: 'assistant' as const }
+
+  it('PATCH 200 admin muda status', async () => {
+    const svc = makePatchService({ id: 'c1', status: 'arquivado' })
+    const res = await handlePatchCliente(svc as never, adminAccess, 'c1', { status: 'arquivado' })
+    expect(res.status).toBe(200)
+  })
+
+  it('PATCH 403 assistant tenta mudar status', async () => {
+    const svc = makePatchService(null)
+    const res = await handlePatchCliente(svc as never, assistentAccess, 'c1', { status: 'arquivado' })
+    expect(res.status).toBe(403)
+  })
+
+  it('PATCH 404 cliente inexistente', async () => {
+    const svc = makePatchService(null, null)
+    const res = await handlePatchCliente(svc as never, adminAccess, 'c-na', { nome: 'X' })
+    expect(res.status).toBe(404)
+  })
+
+  it('PATCH 400 nome vazio', async () => {
+    const svc = makePatchService({ id: 'c1' })
+    const res = await handlePatchCliente(svc as never, adminAccess, 'c1', { nome: '   ' })
+    expect(res.status).toBe(400)
+  })
+})
+
+describe('handleReport', () => {
+  const okAccess = { kind: 'operator' as const, organizationId: 'org-1', userId: 'u1' }
+
+  it('report conta demandas por status + total + última atividade', async () => {
+    const svc = makeReportService([
+      { status: 'finalized', created_at: '2026-11-10T00:00:00Z' },
+      { status: 'in_ai_production', created_at: '2026-12-01T00:00:00Z' },
+      { status: 'finalized', created_at: '2026-12-05T00:00:00Z' },
+    ])
+    const res = await handleReport(svc as never, okAccess, 'c1')
+    expect(res.status).toBe(200)
+    expect(res.body).toMatchObject({
+      total: 3,
+      porStatus: { finalized: 2, in_ai_production: 1 },
+      ultimaAtividade: '2026-12-05T00:00:00Z',
+    })
+  })
+
+  it('report sem demandas', async () => {
+    const svc = makeReportService([])
+    const res = await handleReport(svc as never, okAccess, 'c1')
+    expect(res.status).toBe(200)
+    expect(res.body).toMatchObject({ total: 0, ultimaAtividade: null })
   })
 })
 

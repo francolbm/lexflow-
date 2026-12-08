@@ -151,8 +151,10 @@ export async function createCliente(
   return { ok: true, id: data.id }
 }
 
+export type OperatorRole = 'admin' | 'lawyer' | 'assistant'
+
 export type ClienteAccess =
-  | { kind: 'operator'; organizationId: string; userId: string }
+  | { kind: 'operator'; organizationId: string; userId: string; role?: OperatorRole }
   | { kind: 'unauthenticated' }
   | { kind: 'forbidden'; reason: 'jurista_treinador' | 'no_org' | 'readonly' }
 
@@ -190,6 +192,107 @@ export async function handleListClientes(
   if (access.kind === 'forbidden') return { status: 403, body: { error: 'Acesso negado.', reason: access.reason } }
   const { rows, total } = await listClientes(service, access.organizationId, filters)
   return { status: 200, body: { rows, total } }
+}
+
+export interface ClientePatchInput {
+  nome?: string
+  email?: string
+  telefone?: string
+  enderecoCompleto?: string
+  notasInternas?: string
+  status?: ClienteStatus
+}
+
+export async function handleGetCliente(
+  service: SupabaseLike,
+  access: ClienteAccess,
+  id: string,
+): Promise<HandlerResult> {
+  if (access.kind === 'unauthenticated') return { status: 401, body: { error: 'Não autenticado.' } }
+  if (access.kind === 'forbidden') return { status: 403, body: { error: 'Acesso negado.', reason: access.reason } }
+  const { data } = await (service.from('clients') as never as { select: (c: string) => { eq: (k: string, v: string) => { eq: (k: string, v: string) => { maybeSingle: () => Promise<{ data: ClienteRow | null }> } } } })
+    .select('*').eq('id', id).eq('organization_id', access.organizationId).maybeSingle()
+  if (!data) return { status: 404, body: { error: 'Cliente não encontrado.' } }
+  return { status: 200, body: { cliente: data } }
+}
+
+export async function handlePatchCliente(
+  service: SupabaseLike,
+  access: ClienteAccess,
+  id: string,
+  patch: ClientePatchInput,
+): Promise<HandlerResult> {
+  if (access.kind === 'unauthenticated') return { status: 401, body: { error: 'Não autenticado.' } }
+  if (access.kind === 'forbidden') return { status: 403, body: { error: 'Acesso negado.', reason: access.reason } }
+
+  if (patch.nome !== undefined && !patch.nome.trim()) {
+    return { status: 400, body: { error: ERR_VALIDATION.nome, field: 'nome' } }
+  }
+  if (patch.email !== undefined && patch.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(patch.email.trim())) {
+    return { status: 400, body: { error: ERR_VALIDATION.email, field: 'email' } }
+  }
+  if (patch.status !== undefined) {
+    const allowed: ClienteStatus[] = ['ativo', 'inativo', 'arquivado']
+    if (!allowed.includes(patch.status)) return { status: 400, body: { error: ERR_VALIDATION.status, field: 'status' } }
+    // Mudança de status é privilégio de admin/lawyer. Assistant NÃO muda.
+    if (access.role === 'assistant') return { status: 403, body: { error: 'Assistente não pode alterar status do cliente.' } }
+  }
+
+  const svcTyped = service as never as {
+    from: (t: string) => {
+      select: (c: string) => { eq: (k: string, v: string) => { eq: (k: string, v: string) => { maybeSingle: () => Promise<{ data: { id: string } | null }> } } }
+      update: (row: Record<string, unknown>) => { eq: (k: string, v: string) => { eq: (k: string, v: string) => { select: (c: string) => { single: () => Promise<{ data: ClienteRow | null; error: unknown }> } } } }
+    }
+  }
+
+  const existing = await svcTyped.from('clients').select('id').eq('id', id).eq('organization_id', access.organizationId).maybeSingle()
+  if (!existing.data) return { status: 404, body: { error: 'Cliente não encontrado.' } }
+
+  const updateRow: Record<string, unknown> = { updated_by: access.userId }
+  if (patch.nome !== undefined) updateRow.nome = patch.nome.trim()
+  if (patch.email !== undefined) updateRow.email = patch.email.trim() || null
+  if (patch.telefone !== undefined) updateRow.telefone = patch.telefone.trim() || null
+  if (patch.enderecoCompleto !== undefined) updateRow.endereco_completo = patch.enderecoCompleto.trim() || null
+  if (patch.notasInternas !== undefined) updateRow.notas_internas = patch.notasInternas.trim() || null
+  if (patch.status !== undefined) updateRow.status = patch.status
+
+  const { data, error } = await svcTyped.from('clients').update(updateRow).eq('id', id).eq('organization_id', access.organizationId).select('*').single()
+  if (error) return { status: 500, body: { error: 'Erro inesperado ao atualizar cliente.' } }
+  return { status: 200, body: { cliente: data } }
+}
+
+export async function handleReport(
+  service: SupabaseLike,
+  access: ClienteAccess,
+  clienteId: string,
+): Promise<HandlerResult> {
+  if (access.kind === 'unauthenticated') return { status: 401, body: { error: 'Não autenticado.' } }
+  if (access.kind === 'forbidden') return { status: 403, body: { error: 'Acesso negado.', reason: access.reason } }
+
+  const svcTyped = service as never as {
+    from: (t: string) => { select: (c: string) => { eq: (k: string, v: string) => { eq: (k: string, v: string) => { order: (c: string, o?: { ascending: boolean }) => Promise<{ data: { status: string; created_at: string }[] | null }> } } } }
+  }
+
+  const { data } = await svcTyped.from('demands')
+    .select('status, created_at')
+    .eq('cliente_id', clienteId)
+    .eq('organization_id', access.organizationId)
+    .order('created_at', { ascending: false })
+
+  const rows = data ?? []
+  const porStatus: Record<string, number> = {}
+  for (const r of rows) porStatus[r.status] = (porStatus[r.status] ?? 0) + 1
+  const ultimaAtividade = rows.reduce<string | null>((acc, r) => (acc === null || r.created_at > acc) ? r.created_at : acc, null)
+
+  const porMes: Record<string, number> = {}
+  for (const r of rows) {
+    const d = new Date(r.created_at)
+    if (Number.isNaN(d.getTime())) continue
+    const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
+    porMes[key] = (porMes[key] ?? 0) + 1
+  }
+
+  return { status: 200, body: { total: rows.length, porStatus, ultimaAtividade, porMes } }
 }
 
 export async function listClientes(
