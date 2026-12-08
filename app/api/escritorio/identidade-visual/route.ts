@@ -17,7 +17,8 @@ export async function PATCH(req: Request) {
 
   await service.from('audit_logs').insert({
     action: 'organization_visual_identity_updated',
-    entity: 'organizations', entity_id: access.orgId, user_id: access.userId,
+    entity: 'organizations', entity_id: access.orgId,
+    organization_id: access.orgId, user_id: access.userId,
     new_data: v.patch as unknown as Record<string, unknown>,
   }).then(() => {}, () => {})
 

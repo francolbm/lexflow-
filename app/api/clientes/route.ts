@@ -25,6 +25,7 @@ export async function POST(req: Request) {
     await auditSvc.from('audit_logs').insert({
       action: 'client_created', entity: 'clients',
       entity_id: (resBody as { id: string }).id,
+      organization_id: access.organizationId,
       user_id: access.userId,
       new_data: { nome: String(body.nome ?? ''), tipo_pessoa: body.tipoPessoa },
     }).then(() => {}, () => {})

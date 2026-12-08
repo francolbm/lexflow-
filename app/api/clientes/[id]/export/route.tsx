@@ -63,7 +63,8 @@ export async function GET(_req: Request, ctx: { params: { id: string } }) {
   const slug = (cliente.nome || 'cliente').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
   await service.from('audit_logs').insert({
-    action: 'client_report_exported', entity: 'clients', entity_id: cliente.id, user_id: access.userId,
+    action: 'client_report_exported', entity: 'clients', entity_id: cliente.id,
+    organization_id: access.organizationId, user_id: access.userId,
     new_data: { total_demandas: demands.length },
   }).then(() => {}, () => {})
 

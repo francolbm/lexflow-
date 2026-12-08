@@ -29,7 +29,8 @@ export async function PATCH(req: Request, ctx: { params: { id: string } }) {
     const auditSvc = createServiceClient()
     const action = body.status !== undefined ? 'client_status_changed' : 'client_updated'
     await auditSvc.from('audit_logs').insert({
-      action, entity: 'clients', entity_id: ctx.params.id, user_id: access.userId,
+      action, entity: 'clients', entity_id: ctx.params.id,
+      organization_id: access.organizationId, user_id: access.userId,
       new_data: body as unknown as Record<string, unknown>,
     }).then(() => {}, () => {})
   }
