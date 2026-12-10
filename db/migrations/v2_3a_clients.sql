@@ -10,6 +10,13 @@ BEGIN;
 -- unaccent pra busca por nome insensível a acento (idempotente)
 CREATE EXTENSION IF NOT EXISTS unaccent;
 
+-- Wrapper IMMUTABLE pra unaccent: a função unaccent(text) com 1 arg é STABLE porque
+-- depende do dicionário default via search_path. GENERATED STORED exige IMMUTABLE.
+-- Chamar unaccent com o dicionário EXPLÍCITO ('public.unaccent'::regdictionary) resolve.
+CREATE OR REPLACE FUNCTION public.immutable_unaccent(text) RETURNS text
+LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+AS $$ SELECT public.unaccent('public.unaccent'::regdictionary, $1) $$;
+
 -- ───────────────────────────── 1. Enums ─────────────────────────────
 DO $$ BEGIN
   CREATE TYPE public.tipo_pessoa AS ENUM ('PF', 'PJ');
@@ -32,7 +39,7 @@ CREATE TABLE IF NOT EXISTS public.clients (
   endereco_completo      text,
   notas_internas         text,
   status                 public.cliente_status NOT NULL DEFAULT 'ativo',
-  nome_normalized        text GENERATED ALWAYS AS (lower(public.unaccent(nome))) STORED,
+  nome_normalized        text GENERATED ALWAYS AS (lower(public.immutable_unaccent(nome))) STORED,
   created_by             uuid NOT NULL REFERENCES auth.users(id),
   updated_by             uuid NOT NULL REFERENCES auth.users(id),
   created_at             timestamptz NOT NULL DEFAULT now(),
