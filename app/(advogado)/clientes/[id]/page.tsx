@@ -21,6 +21,8 @@ export default async function ClienteDetailPage({ params }: { params: { id: stri
     .select('organization_id, role').eq('user_id', user.id).eq('status', 'active').maybeSingle()
   const orgId = m?.organization_id
   if (!orgId) redirect('/perfil')
+  // Assistant não acessa página de cliente (regra 10/12/2026).
+  if (m?.role === 'assistant') redirect('/')
 
   const service = createServiceClient()
   const { data: cliente } = await service.from('clients').select('*').eq('id', params.id).eq('organization_id', orgId).maybeSingle()

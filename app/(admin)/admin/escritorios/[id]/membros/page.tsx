@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { createClient } from '@/lib/supabase/client'
+import { useConfirm } from '@/components/ui/ConfirmDialog'
 
 interface Member {
   id: string
@@ -36,6 +37,7 @@ interface Organization {
 
 export default function MembrosPage() {
   const router = useRouter()
+  const confirm = useConfirm()
   const params = useParams()
   const orgId = params.id as string
 
@@ -202,7 +204,13 @@ export default function MembrosPage() {
   }
 
   async function removeMember(memberId: string) {
-    if (!confirm('Tem certeza que deseja remover este membro?')) return
+    const ok = await confirm({
+      title: 'Remover este membro?',
+      message: 'Ele perderá acesso ao escritório imediatamente.',
+      confirmLabel: 'Remover',
+      tone: 'danger',
+    })
+    if (!ok) return
 
     try {
       const { error: removeError } = await supabase

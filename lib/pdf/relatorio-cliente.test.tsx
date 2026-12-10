@@ -7,6 +7,8 @@ const cliente: ClienteRow = {
   id: 'c1', organization_id: 'o1', tipo_pessoa: 'PF',
   nome: 'João da Silva', cpf_ou_cnpj: '11144477735', cpf_ou_cnpj_formatado: '111.444.777-35',
   email: 'joao@x.com', telefone: null, endereco_completo: null, notas_internas: null,
+  data_nascimento: null,
+  motivo_inativacao_tipo: null, motivo_inativacao_texto: null, inativado_em: null, inativado_por: null,
   status: 'ativo', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
 }
 

@@ -5,6 +5,28 @@ import { isValidCpf, isValidCnpj, maskCpf, maskCnpj, onlyDigits } from './br-for
 
 export type TipoPessoa = 'PF' | 'PJ'
 export type ClienteStatus = 'ativo' | 'inativo' | 'arquivado'
+export type MotivoInativacaoTipo =
+  | 'cliente_faleceu'
+  | 'mudou_de_advogado'
+  | 'caso_encerrado'
+  | 'sem_contato'
+  | 'inadimplencia'
+  | 'cadastro_duplicado'
+  | 'outro'
+
+export const MOTIVOS_INATIVACAO: { value: MotivoInativacaoTipo; label: string }[] = [
+  { value: 'cliente_faleceu',    label: 'Cliente faleceu' },
+  { value: 'mudou_de_advogado',  label: 'Mudou de advogado/escritório' },
+  { value: 'caso_encerrado',     label: 'Caso encerrado' },
+  { value: 'sem_contato',        label: 'Sem contato há muito tempo' },
+  { value: 'inadimplencia',      label: 'Inadimplência' },
+  { value: 'cadastro_duplicado', label: 'Cadastro duplicado' },
+  { value: 'outro',              label: 'Outro' },
+]
+
+// Status de demanda que BLOQUEIAM a inativação do cliente (regra 10/12/2026):
+// "só pode inativar se todas as demandas vinculadas estiverem finalized ou canceled".
+const STATUS_DEMANDA_FECHADA = ['finalized', 'canceled'] as const
 
 export interface ClienteInput {
   tipoPessoa: TipoPessoa
@@ -14,6 +36,7 @@ export interface ClienteInput {
   telefone?: string
   enderecoCompleto?: string
   notasInternas?: string
+  dataNascimento?: string  // YYYY-MM-DD; só PF (PJ ignora)
 }
 
 export interface ClienteRow {
@@ -27,13 +50,18 @@ export interface ClienteRow {
   telefone: string | null
   endereco_completo: string | null
   notas_internas: string | null
+  data_nascimento: string | null
   status: ClienteStatus
+  motivo_inativacao_tipo: MotivoInativacaoTipo | null
+  motivo_inativacao_texto: string | null
+  inativado_em: string | null
+  inativado_por: string | null
   created_at: string
   updated_at: string
 }
 
 export type ClienteError =
-  | { kind: 'validation'; field: 'nome' | 'cpf_ou_cnpj' | 'tipo_pessoa' | 'email' | 'status' }
+  | { kind: 'validation'; field: 'nome' | 'cpf_ou_cnpj' | 'tipo_pessoa' | 'email' | 'status' | 'data_nascimento' | 'motivo_inativacao_tipo' | 'motivo_inativacao_texto' }
   | { kind: 'duplicate' }
   | { kind: 'not_found' }
   | { kind: 'forbidden' }
@@ -48,6 +76,19 @@ type NormalizedInsert = {
   telefone: string | null
   endereco_completo: string | null
   notas_internas: string | null
+  data_nascimento: string | null
+}
+
+// Valida data ISO YYYY-MM-DD: formato + range [1900-01-01, hoje].
+// CHECK do banco só cobre >= 1900-01-01; "não futuro" é regra de aplicação.
+export function validateDataNascimento(raw: string): { ok: boolean } {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return { ok: false }
+  const d = new Date(raw + 'T00:00:00Z')
+  if (Number.isNaN(d.getTime())) return { ok: false }
+  const min = new Date('1900-01-01T00:00:00Z').getTime()
+  const max = new Date().getTime()
+  const t = d.getTime()
+  return { ok: t >= min && t <= max }
 }
 
 export function normalizeClienteInput(input: ClienteInput): { ok: true; value: NormalizedInsert } | { ok: false; error: ClienteError } {
@@ -66,6 +107,16 @@ export function normalizeClienteInput(input: ClienteInput): { ok: true; value: N
   const email = (input.email ?? '').trim()
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: { kind: 'validation', field: 'email' } }
 
+  // Data de nascimento: só PF pode ter; PJ ignora silenciosamente.
+  let dataNascimento: string | null = null
+  if (input.tipoPessoa === 'PF') {
+    const raw = (input.dataNascimento ?? '').trim()
+    if (raw) {
+      if (!validateDataNascimento(raw).ok) return { ok: false, error: { kind: 'validation', field: 'data_nascimento' } }
+      dataNascimento = raw
+    }
+  }
+
   return {
     ok: true,
     value: {
@@ -77,6 +128,7 @@ export function normalizeClienteInput(input: ClienteInput): { ok: true; value: N
       telefone: (input.telefone ?? '').trim() || null,
       endereco_completo: (input.enderecoCompleto ?? '').trim() || null,
       notas_internas: (input.notasInternas ?? '').trim() || null,
+      data_nascimento: dataNascimento,
     },
   }
 }
@@ -166,6 +218,15 @@ const ERR_VALIDATION: Record<string, string> = {
   tipo_pessoa: 'Tipo de pessoa inválido.',
   email: 'E-mail inválido.',
   status: 'Status inválido.',
+  data_nascimento: 'Data de nascimento inválida (use AAAA-MM-DD, entre 1900 e hoje).',
+  motivo_inativacao_tipo: 'Motivo da inativação é obrigatório.',
+  motivo_inativacao_texto: 'Descreva o motivo em até 20 caracteres.',
+}
+
+const MOTIVO_VALUES = MOTIVOS_INATIVACAO.map((m) => m.value)
+
+export function isMotivoInativacaoTipo(v: unknown): v is MotivoInativacaoTipo {
+  return typeof v === 'string' && MOTIVO_VALUES.includes(v as MotivoInativacaoTipo)
 }
 
 export async function handleCreateCliente(
@@ -179,7 +240,29 @@ export async function handleCreateCliente(
   const r = await createCliente(service, access.organizationId, access.userId, input)
   if (r.ok) return { status: 201, body: { id: r.id } }
   if (r.error.kind === 'validation') return { status: 400, body: { error: ERR_VALIDATION[r.error.field], field: r.error.field } }
-  if (r.error.kind === 'duplicate') return { status: 409, body: { error: 'Já existe cliente com este CPF/CNPJ neste escritório.' } }
+  if (r.error.kind === 'duplicate') {
+    // Busca o cliente existente pra UI oferecer "reativar + editar" em vez de só mostrar erro.
+    // Inclui motivo_inativacao quando aplicável (cliente inativo) pra popup mostrar contexto.
+    const digits = onlyDigits(input.cpfOuCnpj ?? '')
+    const svcTyped = service as never as {
+      from: (t: string) => {
+        select: (c: string) => { eq: (k: string, v: string) => { eq: (k: string, v: string) => { maybeSingle: () => Promise<{ data: { id: string; nome: string; status: ClienteStatus; tipo_pessoa: TipoPessoa; motivo_inativacao_tipo: MotivoInativacaoTipo | null; motivo_inativacao_texto: string | null; inativado_em: string | null } | null }> } } }
+      }
+    }
+    const { data: existing } = await svcTyped.from('clients')
+      .select('id, nome, status, tipo_pessoa, motivo_inativacao_tipo, motivo_inativacao_texto, inativado_em')
+      .eq('organization_id', access.organizationId)
+      .eq('cpf_ou_cnpj', digits)
+      .maybeSingle()
+    return {
+      status: 409,
+      body: {
+        error: 'Já existe cliente com este CPF/CNPJ neste escritório.',
+        duplicate: true,
+        cliente: existing ?? null,
+      },
+    }
+  }
   return { status: 500, body: { error: 'Erro inesperado ao criar cliente.' } }
 }
 
@@ -201,6 +284,9 @@ export interface ClientePatchInput {
   enderecoCompleto?: string
   notasInternas?: string
   status?: ClienteStatus
+  dataNascimento?: string  // YYYY-MM-DD ou '' pra limpar; ignorado se cliente for PJ
+  motivoInativacaoTipo?: MotivoInativacaoTipo  // obrigatório quando status muda pra 'inativo'
+  motivoInativacaoTexto?: string               // obrigatório junto, 1-20 chars
 }
 
 export async function handleGetCliente(
@@ -237,16 +323,51 @@ export async function handlePatchCliente(
     // Mudança de status é privilégio de admin/lawyer. Assistant NÃO muda.
     if (access.role === 'assistant') return { status: 403, body: { error: 'Assistente não pode alterar status do cliente.' } }
   }
+  if (patch.dataNascimento !== undefined && patch.dataNascimento.trim() !== '' && !validateDataNascimento(patch.dataNascimento.trim()).ok) {
+    return { status: 400, body: { error: ERR_VALIDATION.data_nascimento, field: 'data_nascimento' } }
+  }
+  // Inativação exige motivo tipo + texto 1-20 chars (regra Franco 10/12/2026).
+  if (patch.status === 'inativo') {
+    if (!patch.motivoInativacaoTipo || !isMotivoInativacaoTipo(patch.motivoInativacaoTipo)) {
+      return { status: 400, body: { error: ERR_VALIDATION.motivo_inativacao_tipo, field: 'motivo_inativacao_tipo' } }
+    }
+    const texto = (patch.motivoInativacaoTexto ?? '').trim()
+    if (texto.length < 1 || texto.length > 20) {
+      return { status: 400, body: { error: ERR_VALIDATION.motivo_inativacao_texto, field: 'motivo_inativacao_texto' } }
+    }
+  }
 
   const svcTyped = service as never as {
     from: (t: string) => {
-      select: (c: string) => { eq: (k: string, v: string) => { eq: (k: string, v: string) => { maybeSingle: () => Promise<{ data: { id: string } | null }> } } }
+      select: (c: string) => {
+        eq: (k: string, v: string) => {
+          eq: (k: string, v: string) => {
+            maybeSingle: () => Promise<{ data: { id: string; tipo_pessoa: TipoPessoa } | null }>
+            not?: (k: string, op: string, v: string[] | string) => Promise<{ data: unknown[] | null; count?: number | null }>
+          }
+        }
+      }
       update: (row: Record<string, unknown>) => { eq: (k: string, v: string) => { eq: (k: string, v: string) => { select: (c: string) => { single: () => Promise<{ data: ClienteRow | null; error: unknown }> } } } }
     }
   }
 
-  const existing = await svcTyped.from('clients').select('id').eq('id', id).eq('organization_id', access.organizationId).maybeSingle()
+  const existing = await svcTyped.from('clients').select('id, tipo_pessoa').eq('id', id).eq('organization_id', access.organizationId).maybeSingle()
   if (!existing.data) return { status: 404, body: { error: 'Cliente não encontrado.' } }
+
+  // Bloqueio: não pode inativar cliente com demanda ainda em curso (status != finalized/canceled).
+  if (patch.status === 'inativo') {
+    const svcDemands = service as never as {
+      from: (t: string) => { select: (c: string, opts?: { count?: 'exact'; head?: boolean }) => { eq: (k: string, v: string) => { eq: (k: string, v: string) => { not: (k: string, op: string, v: string) => Promise<{ count: number | null; error: unknown }> } } } }
+    }
+    const { count } = await svcDemands.from('demands')
+      .select('id', { count: 'exact', head: true })
+      .eq('cliente_id', id)
+      .eq('organization_id', access.organizationId)
+      .not('status', 'in', `(${STATUS_DEMANDA_FECHADA.join(',')})`)
+    if ((count ?? 0) > 0) {
+      return { status: 409, body: { error: 'Cliente possui demandas em curso. Finalize ou cancele as demandas antes de inativar.', hasOpenDemands: true, openDemandsCount: count } }
+    }
+  }
 
   const updateRow: Record<string, unknown> = { updated_by: access.userId }
   if (patch.nome !== undefined) updateRow.nome = patch.nome.trim()
@@ -255,6 +376,18 @@ export async function handlePatchCliente(
   if (patch.enderecoCompleto !== undefined) updateRow.endereco_completo = patch.enderecoCompleto.trim() || null
   if (patch.notasInternas !== undefined) updateRow.notas_internas = patch.notasInternas.trim() || null
   if (patch.status !== undefined) updateRow.status = patch.status
+  // Data de nascimento: só PF pode ter valor; PJ força null mesmo se o cliente mandar.
+  if (patch.dataNascimento !== undefined) {
+    const raw = patch.dataNascimento.trim()
+    updateRow.data_nascimento = existing.data.tipo_pessoa === 'PF' && raw ? raw : null
+  }
+  // Motivo da inativação: grava quando status passa pra inativo; preserva histórico ao reativar.
+  if (patch.status === 'inativo') {
+    updateRow.motivo_inativacao_tipo  = patch.motivoInativacaoTipo
+    updateRow.motivo_inativacao_texto = (patch.motivoInativacaoTexto ?? '').trim()
+    updateRow.inativado_em  = new Date().toISOString()
+    updateRow.inativado_por = access.userId
+  }
 
   const { data, error } = await svcTyped.from('clients').update(updateRow).eq('id', id).eq('organization_id', access.organizationId).select('*').single()
   if (error) return { status: 500, body: { error: 'Erro inesperado ao atualizar cliente.' } }

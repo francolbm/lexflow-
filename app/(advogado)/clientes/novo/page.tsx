@@ -9,6 +9,10 @@ export default async function NovoClientePage() {
   if (!user) redirect('/login')
   const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single()
   if (profile?.role === 'jurista_treinador') redirect('/admin')
+  // Assistant não cadastra cliente (regra 10/12/2026 — deve pedir pra admin/lawyer).
+  const { data: membership } = await supabase.from('organization_members')
+    .select('role').eq('user_id', user.id).eq('status', 'active').maybeSingle()
+  if (membership?.role === 'assistant') redirect('/')
 
   return (
     <div style={{ minHeight: '100vh', backgroundColor: '#060f1e' }}>

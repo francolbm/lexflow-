@@ -30,8 +30,13 @@ export default async function AdvogadoLayout({
 
   const [access, filialOrgId] = await Promise.all([getGroupAccess(supabase, user.id), getFilialOrgId(supabase, user.id)])
 
+  // Assistant não enxerga menu "Clientes" no sidebar (regra 10/12/2026).
+  const { data: membership } = await supabase.from('organization_members')
+    .select('role').eq('user_id', user.id).eq('status', 'active').maybeSingle()
+  const hideClientes = membership?.role === 'assistant'
+
   return (
-    <AdvogadoShell profile={profile} avatarUrl={await getAvatarUrl(supabase, profile?.avatar_url)} showFiliais={access.eligible} showMinhaFilial={!!filialOrgId}>
+    <AdvogadoShell profile={profile} avatarUrl={await getAvatarUrl(supabase, profile?.avatar_url)} showFiliais={access.eligible} showMinhaFilial={!!filialOrgId} hideClientes={hideClientes}>
       {children}
     </AdvogadoShell>
   )

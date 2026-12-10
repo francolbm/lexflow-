@@ -32,6 +32,7 @@ export function ClientForm({ initial, submitLabel = 'Salvar', onSubmit, onCancel
   const [telefone, setTelefone] = useState(initial?.telefone ?? '')
   const [endereco, setEndereco] = useState(initial?.enderecoCompleto ?? '')
   const [notas, setNotas] = useState(initial?.notasInternas ?? '')
+  const [dataNascimento, setDataNascimento] = useState(initial?.dataNascimento ?? '')
   const [err, setErr] = useState<string | null>(null)
   const [field, setField] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -43,7 +44,7 @@ export function ClientForm({ initial, submitLabel = 'Salvar', onSubmit, onCancel
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
-    const input: ClienteInput = { tipoPessoa: tipo, nome, cpfOuCnpj: doc, email, telefone, enderecoCompleto: endereco, notasInternas: notas }
+    const input: ClienteInput = { tipoPessoa: tipo, nome, cpfOuCnpj: doc, email, telefone, enderecoCompleto: endereco, notasInternas: notas, dataNascimento: tipo === 'PF' ? dataNascimento : '' }
     const v = validateClientForm(input)
     if (!v.ok) {
       setField(v.field ?? null)
@@ -87,6 +88,13 @@ export function ClientForm({ initial, submitLabel = 'Salvar', onSubmit, onCancel
           <input className={inputCls('telefone')} value={telefone} onChange={(e) => setTelefone(e.target.value)} />
         </div>
       </div>
+
+      {tipo === 'PF' && (
+        <div>
+          <label className='block text-xs text-gray-400 mb-1'>Data de nascimento <span className='text-gray-500'>(opcional, usada para certidões na Receita)</span></label>
+          <input type='date' className={inputCls('data_nascimento') + ' max-w-[220px]'} value={dataNascimento} max={new Date().toISOString().slice(0, 10)} min='1900-01-01' onChange={(e) => setDataNascimento(e.target.value)} />
+        </div>
+      )}
 
       <div>
         <label className='block text-xs text-gray-400 mb-1'>Endereço completo</label>

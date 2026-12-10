@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { normalizeClienteInput, listClientesQueryFromFilters, mapInsertError, handleCreateCliente, handleListClientes, handleGetCliente, handlePatchCliente, handleReport } from './clientes'
+import { normalizeClienteInput, listClientesQueryFromFilters, mapInsertError, handleCreateCliente, handleListClientes, handleGetCliente, handlePatchCliente, handleReport, validateDataNascimento } from './clientes'
 
 describe('normalizeClienteInput', () => {
   it('normaliza CPF (PF) com dígitos e gera formatado', () => {
@@ -43,6 +43,138 @@ describe('normalizeClienteInput', () => {
   it('recusa tipo PF com documento de 14 dígitos', () => {
     const out = normalizeClienteInput({ tipoPessoa: 'PF', nome: 'X', cpfOuCnpj: '11222333000181' })
     expect(out).toEqual({ ok: false, error: { kind: 'validation', field: 'cpf_ou_cnpj' } })
+  })
+
+  // v2_3e (Task #28 adendo Gabriel 10/12): data de nascimento só pra PF, nullable, range [1900-01-01, hoje].
+  it('aceita PF com data_nascimento válida', () => {
+    const out = normalizeClienteInput({ tipoPessoa: 'PF', nome: 'João', cpfOuCnpj: '11144477735', dataNascimento: '1985-07-22' })
+    expect(out.ok).toBe(true)
+    if (out.ok) expect(out.value.data_nascimento).toBe('1985-07-22')
+  })
+  it('PF sem data_nascimento → data_nascimento null', () => {
+    const out = normalizeClienteInput({ tipoPessoa: 'PF', nome: 'João', cpfOuCnpj: '11144477735' })
+    expect(out.ok).toBe(true)
+    if (out.ok) expect(out.value.data_nascimento).toBeNull()
+  })
+  it('PF com data_nascimento no futuro é recusada', () => {
+    const futura = new Date(Date.now() + 86400000 * 365).toISOString().slice(0, 10)
+    const out = normalizeClienteInput({ tipoPessoa: 'PF', nome: 'João', cpfOuCnpj: '11144477735', dataNascimento: futura })
+    expect(out).toEqual({ ok: false, error: { kind: 'validation', field: 'data_nascimento' } })
+  })
+  it('PF com data_nascimento antes de 1900 é recusada', () => {
+    const out = normalizeClienteInput({ tipoPessoa: 'PF', nome: 'João', cpfOuCnpj: '11144477735', dataNascimento: '1899-12-31' })
+    expect(out).toEqual({ ok: false, error: { kind: 'validation', field: 'data_nascimento' } })
+  })
+  it('PF com data em formato inválido é recusada', () => {
+    const out = normalizeClienteInput({ tipoPessoa: 'PF', nome: 'João', cpfOuCnpj: '11144477735', dataNascimento: '22/07/1985' })
+    expect(out).toEqual({ ok: false, error: { kind: 'validation', field: 'data_nascimento' } })
+  })
+  it('PJ ignora data_nascimento silenciosamente (sempre null)', () => {
+    const out = normalizeClienteInput({ tipoPessoa: 'PJ', nome: 'ACME', cpfOuCnpj: '11222333000181', dataNascimento: '1985-07-22' })
+    expect(out.ok).toBe(true)
+    if (out.ok) expect(out.value.data_nascimento).toBeNull()
+  })
+})
+
+describe('validateDataNascimento', () => {
+  it('aceita formato YYYY-MM-DD dentro do range', () => {
+    expect(validateDataNascimento('1985-07-22').ok).toBe(true)
+    expect(validateDataNascimento('1900-01-01').ok).toBe(true)
+  })
+  it('recusa formato inválido', () => {
+    expect(validateDataNascimento('22/07/1985').ok).toBe(false)
+    expect(validateDataNascimento('1985-7-22').ok).toBe(false)
+    expect(validateDataNascimento('').ok).toBe(false)
+  })
+  it('recusa fora do range [1900-01-01, hoje]', () => {
+    expect(validateDataNascimento('1899-12-31').ok).toBe(false)
+    const amanha = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
+    expect(validateDataNascimento(amanha).ok).toBe(false)
+  })
+})
+
+// v2_3f (Task #28 / Franco 10/12/2026): inativação exige motivo tipo + texto 1-20 chars;
+// backend bloqueia se cliente tiver demanda != finalized/canceled; assistant 403.
+describe('handlePatchCliente — inativação com motivo e bloqueios', () => {
+  const okAccess = { kind: 'operator' as const, organizationId: 'org-1', userId: 'user-1', role: 'lawyer' as const }
+
+  const makePatchService = (opts: { clienteExists?: boolean; tipoPessoa?: 'PF' | 'PJ'; openDemandsCount?: number; updateErr?: unknown } = {}) => {
+    const { clienteExists = true, tipoPessoa = 'PF', openDemandsCount = 0, updateErr = null } = opts
+    return {
+      from: (t: string) => {
+        if (t === 'clients') {
+          return {
+            select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: clienteExists ? { id: 'c1', tipo_pessoa: tipoPessoa } : null }) }) }) }),
+            update: () => ({ eq: () => ({ eq: () => ({ select: () => ({ single: async () => ({ data: clienteExists ? { id: 'c1' } : null, error: updateErr }) }) }) }) }),
+          }
+        }
+        if (t === 'demands') {
+          return {
+            select: () => ({ eq: () => ({ eq: () => ({ not: async () => ({ count: openDemandsCount, error: null }) }) }) }),
+          }
+        }
+        throw new Error('unexpected table: ' + t)
+      },
+    }
+  }
+
+  it('inativa com motivo válido quando não há demanda aberta', async () => {
+    const svc = makePatchService({ openDemandsCount: 0 })
+    const res = await handlePatchCliente(svc as never, okAccess, 'c1', {
+      status: 'inativo', motivoInativacaoTipo: 'cliente_faleceu', motivoInativacaoTexto: 'Faleceu em jun/26',
+    })
+    expect(res.status).toBe(200)
+  })
+
+  it('400 se motivo tipo faltar', async () => {
+    const svc = makePatchService()
+    const res = await handlePatchCliente(svc as never, okAccess, 'c1', { status: 'inativo', motivoInativacaoTexto: 'qualquer' })
+    expect(res.status).toBe(400)
+    expect(res.body).toMatchObject({ field: 'motivo_inativacao_tipo' })
+  })
+
+  it('400 se motivo tipo inválido', async () => {
+    const svc = makePatchService()
+    const res = await handlePatchCliente(svc as never, okAccess, 'c1', { status: 'inativo', motivoInativacaoTipo: 'nao_existe' as never, motivoInativacaoTexto: 'x' })
+    expect(res.status).toBe(400)
+    expect(res.body).toMatchObject({ field: 'motivo_inativacao_tipo' })
+  })
+
+  it('400 se texto do motivo vazio', async () => {
+    const svc = makePatchService()
+    const res = await handlePatchCliente(svc as never, okAccess, 'c1', { status: 'inativo', motivoInativacaoTipo: 'outro', motivoInativacaoTexto: '   ' })
+    expect(res.status).toBe(400)
+    expect(res.body).toMatchObject({ field: 'motivo_inativacao_texto' })
+  })
+
+  it('400 se texto do motivo > 20 chars', async () => {
+    const svc = makePatchService()
+    const res = await handlePatchCliente(svc as never, okAccess, 'c1', { status: 'inativo', motivoInativacaoTipo: 'outro', motivoInativacaoTexto: 'a'.repeat(21) })
+    expect(res.status).toBe(400)
+    expect(res.body).toMatchObject({ field: 'motivo_inativacao_texto' })
+  })
+
+  it('409 se cliente tem demandas em curso (não finalized/canceled)', async () => {
+    const svc = makePatchService({ openDemandsCount: 2 })
+    const res = await handlePatchCliente(svc as never, okAccess, 'c1', {
+      status: 'inativo', motivoInativacaoTipo: 'caso_encerrado', motivoInativacaoTexto: 'Encerrado',
+    })
+    expect(res.status).toBe(409)
+    expect(res.body).toMatchObject({ hasOpenDemands: true, openDemandsCount: 2 })
+  })
+
+  it('reativação (status=ativo) não exige motivo', async () => {
+    const svc = makePatchService()
+    const res = await handlePatchCliente(svc as never, okAccess, 'c1', { status: 'ativo' })
+    expect(res.status).toBe(200)
+  })
+
+  it('assistant recebe 403 ao tentar mudar status (regra 10/12)', async () => {
+    const svc = makePatchService()
+    const res = await handlePatchCliente(svc as never, { ...okAccess, role: 'assistant' as const }, 'c1', {
+      status: 'inativo', motivoInativacaoTipo: 'outro', motivoInativacaoTexto: 'x',
+    })
+    expect(res.status).toBe(403)
   })
 })
 
@@ -91,11 +223,12 @@ describe('listClientesQueryFromFilters', () => {
   })
 })
 
-function makeInsertingService(result: { data?: { id: string } | null; error?: { code?: string } | null }) {
+function makeInsertingService(result: { data?: { id: string } | null; error?: { code?: string } | null; existingOnDuplicate?: unknown }) {
   return {
     from: () => ({
       insert: () => ({ select: () => ({ single: async () => ({ data: result.data ?? null, error: result.error ?? null }) }) }),
-      select: () => { throw new Error('not expected in POST path') },
+      // SELECT só é chamado quando handleCreateCliente precisa olhar o cliente existente após 23505.
+      select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: result.existingOnDuplicate ?? null }) }) }) }),
     }),
   }
 }
@@ -132,12 +265,19 @@ describe('handleCreateCliente', () => {
     expect(res.body).toMatchObject({ error: expect.any(String), field: 'cpf_ou_cnpj' })
   })
 
-  it('POST 409 em duplicata (23505)', async () => {
-    const svc = makeInsertingService({ error: { code: '23505' } })
+  it('POST 409 em duplicata (23505) devolve dados do cliente existente pra UI reativar', async () => {
+    const svc = makeInsertingService({
+      error: { code: '23505' },
+      existingOnDuplicate: { id: 'existing-id', nome: 'João', status: 'inativo', tipo_pessoa: 'PF' },
+    })
     const res = await handleCreateCliente(svc as never, okAccess, {
       tipoPessoa: 'PF', nome: 'João', cpfOuCnpj: '111.444.777-35',
     })
     expect(res.status).toBe(409)
+    expect(res.body).toMatchObject({
+      duplicate: true,
+      cliente: { id: 'existing-id', nome: 'João', status: 'inativo', tipo_pessoa: 'PF' },
+    })
   })
 
   it('POST 401 sem access (não autenticado)', async () => {

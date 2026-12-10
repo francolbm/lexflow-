@@ -47,6 +47,10 @@ export function ClienteTabsClient({
           <Field label='E-mail' value={cliente.email ?? '—'} />
           <Field label='Telefone' value={cliente.telefone ?? '—'} />
           <Field label='Endereço' value={cliente.endereco_completo ?? '—'} />
+          {cliente.tipo_pessoa === 'PF' && (
+            <Field label='Data de nascimento' value={cliente.data_nascimento ? new Date(cliente.data_nascimento + 'T00:00:00').toLocaleDateString('pt-BR') : '—'} />
+          )}
+          <Field label='Cadastrado em' value={new Date(cliente.created_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })} />
           <div>
             <label className='block text-xs text-gray-400 mb-1'>Notas internas</label>
             <textarea value={notas} onChange={(e) => setNotas(e.target.value)} className='w-full rounded-md border border-white/10 bg-[#0a192f] px-3 py-2 text-sm text-white min-h-[80px]' />

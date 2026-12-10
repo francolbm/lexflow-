@@ -20,5 +20,12 @@ export async function resolveClienteAccess(): Promise<ClienteAccess> {
     .order('created_at').limit(1).maybeSingle()
   if (!m) return { kind: 'forbidden', reason: 'no_org' }
 
-  return { kind: 'operator', organizationId: m.organization_id as string, userId: user.id }
+  // Role entra no access pra handlers decidirem permissões por operação
+  // (ex.: assistant pode GET pra ClientPicker mas não POST/PATCH — regra 10/12/2026).
+  return {
+    kind: 'operator',
+    organizationId: m.organization_id as string,
+    userId: user.id,
+    role: (m.role ?? undefined) as 'admin' | 'lawyer' | 'assistant' | undefined,
+  }
 }

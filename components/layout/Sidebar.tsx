@@ -34,10 +34,11 @@ export function Sidebar({ profile, onClose }: SidebarProps) {
   }
 
   const avatarUrl = useUserAvatar()
-  const { showFiliais, showMinhaFilial } = useNavFlags()
+  const { showFiliais, showMinhaFilial, hideClientes } = useNavFlags()
   // "Filiais" só para o titular de uma matriz Premium (pagante ou cortesia); "Minha Filial" para todo membro
   // ativo de uma filial (flags vindas do layout). Nunca aparecem juntos.
-  const items = [...navItems]
+  // hideClientes: assistant não vê menu Clientes (regra 10/12/2026 — só acessa via ClientPicker).
+  const items = hideClientes ? navItems.filter((i) => i.href !== '/clientes') : [...navItems]
   if (showFiliais) items.splice(3, 0, { href: '/filiais', label: 'Filiais', icon: Building2 })
   if (showMinhaFilial) items.splice(items.findIndex((i) => i.href === '/perfil'), 0, { href: '/minha-filial', label: 'Minha Filial', icon: Building2 })
   const initials = initialsOf(profile?.full_name)

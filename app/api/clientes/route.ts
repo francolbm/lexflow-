@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { revalidatePath } from 'next/cache'
 import { createServiceClient } from '@/lib/supabase/server'
 import { resolveClienteAccess } from '@/lib/clientes-access'
 import { handleCreateCliente, handleListClientes, type ClienteFilters, type ClienteStatus, type TipoPessoa, type ClienteInput } from '@/lib/clientes'
@@ -12,11 +13,16 @@ function toInput(body: Record<string, unknown>): ClienteInput {
     telefone: body.telefone ? String(body.telefone) : undefined,
     enderecoCompleto: body.enderecoCompleto ? String(body.enderecoCompleto) : undefined,
     notasInternas: body.notasInternas ? String(body.notasInternas) : undefined,
+    dataNascimento: body.dataNascimento ? String(body.dataNascimento) : undefined,
   }
 }
 
 export async function POST(req: Request) {
   const access = await resolveClienteAccess()
+  // Assistant não cria cliente (regra 10/12/2026 — pede pra admin/lawyer).
+  if (access.kind === 'operator' && access.role === 'assistant') {
+    return NextResponse.json({ error: 'Assistente não pode cadastrar clientes. Peça a um advogado ou administrador.' }, { status: 403 })
+  }
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>
   const service = createServiceClient() as never
   const { status, body: resBody } = await handleCreateCliente(service, access, toInput(body))
@@ -30,6 +36,8 @@ export async function POST(req: Request) {
       new_data: { nome: String(body.nome ?? ''), tipo_pessoa: body.tipoPessoa },
     }).then(() => {}, () => {})
   }
+  // Server Component cacheia /clientes; sem isto o novo cliente só aparece após F5.
+  if (status === 201) revalidatePath('/clientes')
   return NextResponse.json(resBody, { status })
 }
 
