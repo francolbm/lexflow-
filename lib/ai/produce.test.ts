@@ -144,6 +144,141 @@ describe('Task #27 — regressão: novas regras ficam depois de REGRAS COMPLEMEN
   })
 })
 
+// Task #29 (08/12/2026): Regras K-R ditadas pelo Dr. Gabriel na sessão #2 do Jurista Treinador,
+// com ajustes na L (distinguir Súmula Vinculante stricto sensu de observância obrigatória do art. 927 IV CPC),
+// na O (incluir art. 7º caput CDC) e na P (incluir art. 8º CPC junto ao art. 20 LINDB).
+
+describe('Task #29 — Regra K (precedente ≠ jurisprudência) nos dois prompts', () => {
+  it('ambos distinguem jurisprudência de precedente e exigem ratio decidendi + distinguishing/overriding', () => {
+    for (const p of [DRAFT_SYSTEM_PROMPT, ADJUST_SYSTEM_PROMPT]) {
+      expect(p).toContain('PRECEDENTE NÃO É SINÔNIMO DE JURISPRUDÊNCIA')
+      expect(p).toMatch(/RATIO DECIDENDI/)
+      expect(p).toMatch(/OBITER DICTUM/)
+      expect(p).toMatch(/DISTINGUISHING/)
+      expect(p).toMatch(/OVERRIDING/)
+      expect(p).toMatch(/art\. 927 CPC/)
+      expect(p).toMatch(/art\. 926 CPC/)
+    }
+  })
+})
+
+describe('Task #29 — Regra L (Súmula Vinculante STF x observância obrigatória art. 927 IV CPC)', () => {
+  it('ambos trazem a distinção corrigida pelo Dr. Gabriel: STJ/TST NÃO são meramente persuasivas', () => {
+    for (const p of [DRAFT_SYSTEM_PROMPT, ADJUST_SYSTEM_PROMPT]) {
+      expect(p).toContain('SÚMULA VINCULANTE (STF) vs SÚMULAS DE OBSERVÂNCIA OBRIGATÓRIA')
+      expect(p).toMatch(/art\. 103-A CF/)
+      expect(p).toMatch(/Lei 11\.417\/2006/)
+      expect(p).toMatch(/ERGA OMNES/)
+      expect(p).toMatch(/RECLAMAÇÃO/)
+      expect(p).toMatch(/art\. 927,?\s*IV,?\s*(do\s*)?CPC/)
+      expect(p).toMatch(/OBSERVÂNCIA OBRIGATÓRIA/)
+      expect(p).toMatch(/NÃO são meramente persuasivas/)
+    }
+  })
+})
+
+describe('Task #29 — Regra M (checklist de auditoria sumular, 6 etapas)', () => {
+  it('ambos trazem as 6 etapas da auditoria sumular', () => {
+    for (const p of [DRAFT_SYSTEM_PROMPT, ADJUST_SYSTEM_PROMPT]) {
+      expect(p).toContain('CHECKLIST OBRIGATÓRIO DE AUDITORIA SUMULAR')
+      expect(p).toMatch(/1\. IDENTIFICAÇÃO EXATA E VIGÊNCIA/)
+      expect(p).toMatch(/2\. NATUREZA E EFICÁCIA NORMATIVA/)
+      expect(p).toMatch(/3\. SUBSUNÇÃO FÁTICA/)
+      expect(p).toMatch(/4\. VERIFICAÇÃO DE DISTINGUISHING OU OVERRIDING/)
+      expect(p).toMatch(/5\. COERÊNCIA COM A FUNDAMENTAÇÃO DO CPC/)
+      expect(p).toMatch(/6\. FINALIDADE NORMATIVA/)
+      expect(p).toMatch(/art\. 489 §1º V\/VI CPC/)
+    }
+  })
+})
+
+describe('Task #29 — Regra N (negócios jurídicos, arts. 112-114 CC)', () => {
+  it('ambos trazem os três artigos com explicação e vedação a vontade oculta', () => {
+    for (const p of [DRAFT_SYSTEM_PROMPT, ADJUST_SYSTEM_PROMPT]) {
+      expect(p).toContain('HERMENÊUTICA DE NEGÓCIOS JURÍDICOS')
+      expect(p).toMatch(/ART\. 112 CC/)
+      expect(p).toMatch(/ART\. 113 CC/)
+      expect(p).toMatch(/ART\. 114 CC/)
+      expect(p).toMatch(/INTENÇÃO CONSUBSTANCIADA/)
+      expect(p).toMatch(/BOA-FÉ OBJETIVA/)
+      expect(p).toMatch(/INTERPRETAÇÃO ESTRITA/)
+      expect(p).toMatch(/Lei 13\.874\/2019/)
+    }
+  })
+})
+
+describe('Task #29 — Regra O (Diálogo das Fontes) inclui art. 7º caput CDC', () => {
+  it('ambos trazem as 3 modalidades, a prevalência protetiva e a âncora art. 7º caput CDC', () => {
+    for (const p of [DRAFT_SYSTEM_PROMPT, ADJUST_SYSTEM_PROMPT]) {
+      expect(p).toContain('DIÁLOGO DAS FONTES (CC + CDC)')
+      expect(p).toMatch(/art\. 7º,?\s*caput,?\s*(do\s*)?CDC/)
+      expect(p).toMatch(/DIÁLOGO DE COERÊNCIA/)
+      expect(p).toMatch(/DIÁLOGO DE COMPLEMENTARIDADE/)
+      expect(p).toMatch(/DIÁLOGO DE ADAPTAÇÃO/)
+      expect(p).toMatch(/art\. 47 CDC/)
+      expect(p).toMatch(/art\. 51 CDC/)
+      expect(p).toMatch(/art\. 54 CDC/)
+      expect(p).toMatch(/Jayme/)
+      expect(p).toMatch(/Lima Marques/)
+    }
+  })
+})
+
+describe('Task #29 — Regra P (Proporcionalidade) inclui art. 8º CPC + art. 20 LINDB', () => {
+  it('ambos trazem os 3 subprincípios de Alexy com âncora no art. 8º CPC e art. 20 LINDB', () => {
+    for (const p of [DRAFT_SYSTEM_PROMPT, ADJUST_SYSTEM_PROMPT]) {
+      expect(p).toContain('PROPORCIONALIDADE (Alexy)')
+      expect(p).toMatch(/art\. 8º (do )?CPC/)
+      expect(p).toMatch(/art\. 20 (da )?LINDB/)
+      expect(p).toMatch(/1\. ADEQUAÇÃO/)
+      expect(p).toMatch(/2\. NECESSIDADE/)
+      expect(p).toMatch(/3\. PROPORCIONALIDADE EM SENTIDO ESTRITO/)
+      expect(p).toMatch(/mandados de otimização/)
+    }
+  })
+})
+
+describe('Task #29 — Regra Q (extensiva ≠ restritiva ≠ analogia)', () => {
+  it('ambos trazem os três institutos com a lacuna como pressuposto da analogia (art. 4º LINDB)', () => {
+    for (const p of [DRAFT_SYSTEM_PROMPT, ADJUST_SYSTEM_PROMPT]) {
+      expect(p).toContain('EXTENSIVA ≠ RESTRITIVA ≠ ANALOGIA')
+      expect(p).toMatch(/INTERPRETAÇÃO EXTENSIVA/)
+      expect(p).toMatch(/INTERPRETAÇÃO RESTRITIVA/)
+      expect(p).toMatch(/ANALOGIA/)
+      expect(p).toMatch(/art\. 4º LINDB/)
+      expect(p).toMatch(/in malam partem/)
+    }
+  })
+})
+
+describe('Task #29 — Regra R (transição + modulação de efeitos)', () => {
+  it('ambos trazem arts. 21 e 23 LINDB e art. 927 §3º CPC', () => {
+    for (const p of [DRAFT_SYSTEM_PROMPT, ADJUST_SYSTEM_PROMPT]) {
+      expect(p).toContain('REGIME DE TRANSIÇÃO + MODULAÇÃO DE EFEITOS')
+      expect(p).toMatch(/ART\. 21 LINDB/)
+      expect(p).toMatch(/ART\. 23 LINDB/)
+      expect(p).toMatch(/art\. 927 §3º CPC/)
+      expect(p).toMatch(/REGIME DE TRANSIÇÃO/)
+      expect(p).toMatch(/MODULAÇÃO DE EFEITOS/)
+    }
+  })
+})
+
+describe('Task #29 — regressão: Regras K-R ficam depois de REGRAS COMPLEMENTARES no ADJUST (não contaminam a 8-bis)', () => {
+  it('nenhum título das Regras K-R aparece no slice do item 8', () => {
+    const item8 = ADJUST_SYSTEM_PROMPT.slice(
+      ADJUST_SYSTEM_PROMPT.indexOf('8. PERCENTUAIS'), ADJUST_SYSTEM_PROMPT.indexOf('REGRAS COMPLEMENTARES'))
+    expect(item8).not.toContain('PRECEDENTE NÃO É SINÔNIMO')
+    expect(item8).not.toContain('SÚMULA VINCULANTE')
+    expect(item8).not.toContain('AUDITORIA SUMULAR')
+    expect(item8).not.toContain('NEGÓCIOS JURÍDICOS')
+    expect(item8).not.toContain('DIÁLOGO DAS FONTES')
+    expect(item8).not.toContain('PROPORCIONALIDADE')
+    expect(item8).not.toContain('EXTENSIVA ≠ RESTRITIVA')
+    expect(item8).not.toContain('REGIME DE TRANSIÇÃO')
+  })
+})
+
 describe('guardAgainstAiNotes', () => {
   it('sem marcadores o texto volta idêntico ([A COMPLETAR], aviso de truncamento e português legítimo)', () => {
     const t = 'Diante de todo: o exposto.\nDO MÉTODO: perícia.\nCPF: [A COMPLETAR]\nQuanto à observação feita pelo réu.\n\n\n---\n' + TRUNCATION_NOTICE
