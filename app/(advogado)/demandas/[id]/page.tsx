@@ -129,7 +129,7 @@ export default async function DemandaDetailPage({ params, searchParams }: { para
   return (
     <>
       <Header title="Detalhe da Demanda" profile={profile} />
-      <div className="px-4 sm:px-6 lg:px-8 py-8 max-w-4xl mx-auto">
+      <div className="px-4 sm:px-6 lg:px-8 py-8 max-w-6xl mx-auto">
         {/* Back link */}
         <Link href="/demandas" className="inline-flex items-center gap-1 text-gray-400 hover:text-white text-sm mb-6 transition-colors group">
           <ChevronLeft className="h-4 w-4 group-hover:-translate-x-0.5 transition-transform" />
@@ -180,15 +180,18 @@ export default async function DemandaDetailPage({ params, searchParams }: { para
           </CardContent>
         </Card>
 
+        {/* Topo: briefing (2/3) + timeline/informações (1/3). Briefing com scroll interno no desktop para alinhar com a coluna lateral. */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Main content */}
-          <div className="lg:col-span-2 space-y-6">
-            {/* Briefing */}
-            <Card className="border-0" style={{ backgroundColor: '#112240' }}>
-              <CardHeader>
+          {/* Briefing — scroll interno no desktop; mobile mantém scroll natural da página.
+              Truque: no desktop, briefing vira absolute dentro do wrapper pra NÃO contribuir
+              com a altura do row do grid. Assim a lateral (Timeline+Informações) é quem define
+              a altura, e o briefing estica pra essa altura via h-full. */}
+          <div className="lg:col-span-2 lg:relative">
+            <Card className="border-0 lg:absolute lg:inset-0 lg:flex lg:flex-col" style={{ backgroundColor: '#112240' }}>
+              <CardHeader className="lg:flex-shrink-0">
                 <CardTitle className="text-white text-base">Briefing</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
+              <CardContent className="space-y-4 lg:flex-1 lg:overflow-y-auto lg:min-h-0 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-white/10 [&::-webkit-scrollbar-thumb]:rounded-full">
                 {demand.objective && (
                   <div>
                     <p className="text-gray-500 text-xs uppercase tracking-wide mb-1">Objetivo</p>
@@ -220,20 +223,6 @@ export default async function DemandaDetailPage({ params, searchParams }: { para
                 )}
               </CardContent>
             </Card>
-
-            {/* Prévia do rascunho + histórico de versões (assistente e revisor veem o mesmo conteúdo) */}
-            {canOperate && <DraftPreview versions={versions} />}
-
-            {/* v2: painel do Assistente (supervisão) e do Revisor (revisão + Checkpoint de Assinatura) */}
-            <OperatorPanel demandId={demand.id} status={demand.status as DemandStatus} canOperate={canOperate} isReviewer={canReview} />
-            <ReviewerPanel demandId={demand.id} status={demand.status as DemandStatus} canReview={canReview} versionNo={latestVersionNo} />
-
-            {/* Comments */}
-            <CommentSection
-              demandId={demand.id}
-              userId={user.id}
-              initialComments={comments || []}
-            />
           </div>
 
           {/* Sidebar - Status timeline */}
@@ -314,6 +303,23 @@ export default async function DemandaDetailPage({ params, searchParams }: { para
               </CardContent>
             </Card>
           </div>
+        </div>
+
+        {/* Abaixo do topo: tudo full width para dar espaço à peça renderizada */}
+        <div className="mt-6 space-y-6">
+          {/* Prévia do rascunho + histórico de versões (assistente e revisor veem o mesmo conteúdo) */}
+          {canOperate && <DraftPreview versions={versions} />}
+
+          {/* v2: painel do Assistente (supervisão) e do Revisor (revisão + Checkpoint de Assinatura) */}
+          <OperatorPanel demandId={demand.id} status={demand.status as DemandStatus} canOperate={canOperate} isReviewer={canReview} />
+          <ReviewerPanel demandId={demand.id} status={demand.status as DemandStatus} canReview={canReview} versionNo={latestVersionNo} />
+
+          {/* Comments */}
+          <CommentSection
+            demandId={demand.id}
+            userId={user.id}
+            initialComments={comments || []}
+          />
         </div>
       </div>
     </>

@@ -18,6 +18,7 @@ import type { ClienteRow } from '@/lib/clientes'
 interface NovaDemandaFormProps {
   userId: string
   orgId: string | null
+  role?: 'admin' | 'lawyer' | 'assistant'
 }
 
 interface UploadedFile {
@@ -33,7 +34,7 @@ const URGENCY_OPTIONS = [
   { value: 'urgent', label: '🔴 Urgente – prazo imediato' },
 ]
 
-export function NovaDemandaForm({ userId, orgId }: NovaDemandaFormProps) {
+export function NovaDemandaForm({ userId, orgId, role }: NovaDemandaFormProps) {
   const router = useRouter()
   const [step, setStep] = useState(1)
   const [loading, setLoading] = useState(false)
@@ -206,28 +207,46 @@ export function NovaDemandaForm({ userId, orgId }: NovaDemandaFormProps) {
 
   return (
     <form onSubmit={handleSubmit}>
-      {/* Step indicator */}
-      <div className="flex items-center gap-2 mb-8">
-        {[1, 2, 3].map((s) => (
-          <div key={s} className="flex items-center gap-2">
-            <div
-              className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold transition-all"
-              style={{
-                backgroundColor: step >= s ? '#d4af37' : '#1e3a5f',
-                color: step >= s ? '#0a192f' : '#64748b',
-              }}
-            >
-              {s}
-            </div>
-            {s < 3 && (
-              <div className="w-12 h-0.5 rounded" style={{ backgroundColor: step > s ? '#d4af37' : '#1e3a5f' }} />
-            )}
+      {/* Step indicator — mobile: compacto "Passo X de 3 · Label"; desktop: círculos + conectores. */}
+      <div className='mb-8'>
+        <div className='flex items-center gap-2 text-sm text-gray-400 sm:hidden'>
+          <div
+            className='flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-sm font-bold'
+            style={{ backgroundColor: '#d4af37', color: '#0a192f' }}
+          >
+            {step}
           </div>
-        ))}
-        <div className="ml-4 text-gray-400 text-sm">
-          {step === 1 && 'Informações Básicas'}
-          {step === 2 && 'Briefing do Documento'}
-          {step === 3 && 'Arquivos de Apoio'}
+          <div>
+            <div className='text-xs text-gray-500'>Passo {step} de 3</div>
+            <div className='text-sm text-white'>
+              {step === 1 && 'Informações Básicas'}
+              {step === 2 && 'Briefing do Documento'}
+              {step === 3 && 'Arquivos de Apoio'}
+            </div>
+          </div>
+        </div>
+        <div className='hidden items-center gap-2 sm:flex'>
+          {[1, 2, 3].map((s) => (
+            <div key={s} className='flex items-center gap-2'>
+              <div
+                className='flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold transition-all'
+                style={{
+                  backgroundColor: step >= s ? '#d4af37' : '#1e3a5f',
+                  color: step >= s ? '#0a192f' : '#64748b',
+                }}
+              >
+                {s}
+              </div>
+              {s < 3 && (
+                <div className='h-0.5 w-12 rounded' style={{ backgroundColor: step > s ? '#d4af37' : '#1e3a5f' }} />
+              )}
+            </div>
+          ))}
+          <div className='ml-4 text-sm text-gray-400'>
+            {step === 1 && 'Informações Básicas'}
+            {step === 2 && 'Briefing do Documento'}
+            {step === 3 && 'Arquivos de Apoio'}
+          </div>
         </div>
       </div>
 
@@ -246,7 +265,7 @@ export function NovaDemandaForm({ userId, orgId }: NovaDemandaFormProps) {
           <CardContent className="space-y-5">
             <div className="space-y-2">
               <Label className="text-gray-300 text-sm">Cliente <span className="text-red-400">*</span></Label>
-              <ClientPicker value={cliente} onChange={setCliente} />
+              <ClientPicker value={cliente} onChange={setCliente} role={role} />
             </div>
 
             <div className="space-y-2">

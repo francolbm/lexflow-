@@ -53,24 +53,25 @@ export default async function ClientesPage({ searchParams }: { searchParams: { s
     <div style={{ minHeight: '100vh', backgroundColor: '#060f1e' }}>
       <Header profile={profile} title='Clientes' />
       <main className='mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8'>
-        <div className='mb-6 flex items-center justify-between'>
+        <div className='mb-6 flex flex-wrap items-start justify-between gap-3'>
           <div>
             <h1 className='text-2xl font-bold text-white'>Clientes</h1>
             <p className='text-sm text-gray-400'>Carteira de clientes do escritório</p>
           </div>
           <div className='flex items-center gap-2'>
-            <Link href='/clientes/inativos' className='flex items-center gap-2 rounded-lg border border-white/10 px-4 py-2 text-sm text-gray-300 hover:bg-white/5' title='Ver clientes inativos pra reativar'>
+            <Link href='/clientes/inativos' className='flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm text-gray-300 hover:bg-white/5 sm:px-4' title='Ver clientes inativos pra reativar'>
               Inativos
             </Link>
-            <Link href='/clientes/novo' className='flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium' style={{ backgroundColor: '#d4af37', color: '#060f1e' }}>
-              <PlusCircle className='h-4 w-4' /> Novo cliente
+            <Link href='/clientes/novo' className='flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium sm:px-4' style={{ backgroundColor: '#d4af37', color: '#060f1e' }}>
+              <PlusCircle className='h-4 w-4' /> <span className='sm:inline'>Novo cliente</span>
             </Link>
           </div>
         </div>
 
         <ClientesFilterBar busca={searchParams.busca ?? ''} tipo={searchParams.tipo ?? ''} />
 
-        <div className='overflow-hidden rounded-lg border border-white/10'>
+        {/* Desktop: tabela. Mobile: cards com as mesmas infos + ações touch-friendly. */}
+        <div className='hidden md:block overflow-hidden rounded-lg border border-white/10'>
           <table className='w-full'>
             <thead className='bg-white/5 text-left text-xs uppercase text-gray-400'>
               <tr>
@@ -96,6 +97,25 @@ export default async function ClientesPage({ searchParams }: { searchParams: { s
               ))}
             </tbody>
           </table>
+        </div>
+        <div className='space-y-3 md:hidden'>
+          {rows.length === 0 && (
+            <div className='rounded-lg border border-white/10 px-4 py-8 text-center text-sm text-gray-500'>Nenhum cliente encontrado.</div>
+          )}
+          {rows.map((c) => (
+            <div key={c.id} className='rounded-lg border border-white/10 bg-white/[0.02] p-4'>
+              <div className='flex items-start justify-between gap-3'>
+                <Link href={`/clientes/${c.id}`} className='min-w-0 flex-1'>
+                  <div className='truncate text-sm font-medium text-white'>{c.nome}</div>
+                  <div className='mt-0.5 text-xs text-gray-400'>{c.tipo_pessoa} · {c.cpf_ou_cnpj_formatado ?? c.cpf_ou_cnpj}</div>
+                </Link>
+                <ClientStatusBadge status={c.status} />
+              </div>
+              <div className='mt-3 flex justify-end border-t border-white/5 pt-3'>
+                <ClientRowActions id={c.id} nome={c.nome} statusAtual={c.status} />
+              </div>
+            </div>
+          ))}
         </div>
 
         {(count ?? 0) > q.limit && (

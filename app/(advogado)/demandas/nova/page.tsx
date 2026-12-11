@@ -17,10 +17,11 @@ export default async function NovaDemandaPage() {
 
   const [{ data: profile }, { data: membership }] = await Promise.all([
     supabase.from('profiles').select('*').eq('id', user.id).single(),
-    supabase.from('organization_members').select('organization_id').eq('user_id', user.id).eq('status', 'active').single(),
+    supabase.from('organization_members').select('organization_id, role').eq('user_id', user.id).eq('status', 'active').single(),
   ])
 
   const orgId = membership?.organization_id || null
+  const role = (membership?.role ?? undefined) as 'admin' | 'lawyer' | 'assistant' | undefined
   // Mesma função que a RLS usa no insert: a tela e o banco nunca discordam
   const [{ data: canCreate }, usage] = orgId
     ? await Promise.all([
@@ -74,7 +75,7 @@ export default async function NovaDemandaPage() {
                 </p>
               </div>
             )}
-            <NovaDemandaForm userId={user.id} orgId={orgId} />
+            <NovaDemandaForm userId={user.id} orgId={orgId} role={role} />
           </>
         )}
       </div>

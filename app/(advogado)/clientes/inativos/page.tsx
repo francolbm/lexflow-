@@ -61,7 +61,8 @@ export default async function ClientesInativosPage() {
           </div>
         </div>
 
-        <div className='overflow-hidden rounded-lg border border-white/10'>
+        {/* Desktop: tabela completa. Mobile: cards empilhados com mesmas infos. */}
+        <div className='hidden md:block overflow-hidden rounded-lg border border-white/10'>
           <table className='w-full'>
             <thead className='bg-white/5 text-left text-xs uppercase text-gray-400'>
               <tr>
@@ -95,6 +96,28 @@ export default async function ClientesInativosPage() {
               ))}
             </tbody>
           </table>
+        </div>
+        <div className='space-y-3 md:hidden'>
+          {rows.length === 0 && (
+            <div className='rounded-lg border border-white/10 px-4 py-8 text-center text-sm text-gray-500'>Nenhum cliente inativo.</div>
+          )}
+          {rows.map((c) => (
+            <div key={c.id} className='rounded-lg border border-white/10 bg-white/[0.02] p-4'>
+              <div className='mb-2'>
+                <div className='text-sm font-medium text-white'>{c.nome}</div>
+                <div className='mt-0.5 text-xs text-gray-400'>{c.tipo_pessoa} · {c.cpf_ou_cnpj_formatado ?? c.cpf_ou_cnpj}</div>
+              </div>
+              <div className='space-y-1 border-t border-white/5 pt-3 text-xs'>
+                <div><span className='text-gray-500'>Motivo: </span><span className='text-gray-300'>{c.motivo_inativacao_tipo ? MOTIVO_LABEL[c.motivo_inativacao_tipo] : '—'}</span></div>
+                {c.motivo_inativacao_texto && <div className='italic text-gray-500'>"{c.motivo_inativacao_texto}"</div>}
+                <div><span className='text-gray-500'>Inativado em: </span><span className='text-gray-400'>{fmtData(c.inativado_em)}</span></div>
+                <div><span className='text-gray-500'>Por: </span><span className='text-gray-400'>{c.inativado_por ? (autoresMap[c.inativado_por] ?? '—') : '—'}</span></div>
+              </div>
+              <div className='mt-3 flex justify-end border-t border-white/5 pt-3'>
+                <ReativarButton id={c.id} nome={c.nome} />
+              </div>
+            </div>
+          ))}
         </div>
       </main>
     </div>
