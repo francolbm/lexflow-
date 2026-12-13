@@ -57,12 +57,43 @@ export default async function DemandasPage({
       .order('created_at', { ascending: false })
 
     if (searchParams.busca) {
-      const b = searchParams.busca
+      const b = searchParams.busca.trim()
       const digits = b.replace(/\D/g, '')
+      const NO_MATCH_UUID = '00000000-0000-0000-0000-000000000000'
       if (digits.length >= 3) {
-        query = query.ilike('clients.cpf_ou_cnpj', `${digits}%`)
+        // Busca por CPF/CNPJ: acha clientes e filtra demandas pelo cliente_id.
+        const { data: matchingClients } = await supabase
+          .from('clients').select('id')
+          .eq('organization_id', orgId)
+          .ilike('cpf_ou_cnpj', `${digits}%`)
+          .limit(200)
+        const cIds = (matchingClients ?? []).map((c) => c.id)
+        query = cIds.length === 0 ? query.eq('id', NO_MATCH_UUID) : query.in('cliente_id', cIds)
       } else {
-        query = query.or(`title.ilike.%${b}%,case_number.ilike.%${b}%`)
+        // Busca textual: título, nº do processo OU nome do cliente (nome_normalized usa immutable_unaccent).
+        // Dentro de .or() do PostgREST, ilike precisa de '*' no lugar de '%'; por segurança fazemos queries
+        // separadas e unimos os IDs, evitando ambiguidade de parser com vírgulas em listas.
+        const bNormalized = b.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+        const [byText, matchingClients] = await Promise.all([
+          supabase.from('demands').select('id')
+            .eq('organization_id', orgId)
+            .ilike('title', `%${b}%`),
+          supabase.from('clients').select('id')
+            .eq('organization_id', orgId)
+            .ilike('nome_normalized', `%${bNormalized}%`)
+            .limit(200),
+        ])
+        const byTextIds = (byText.data ?? []).map((d) => d.id as string)
+        const cIds = (matchingClients.data ?? []).map((c) => c.id as string)
+        let byClientIds: string[] = []
+        if (cIds.length > 0) {
+          const { data: byClient } = await supabase.from('demands').select('id')
+            .eq('organization_id', orgId)
+            .in('cliente_id', cIds)
+          byClientIds = (byClient ?? []).map((d) => d.id as string)
+        }
+        const allIds = Array.from(new Set([...byTextIds, ...byClientIds]))
+        query = allIds.length === 0 ? query.eq('id', NO_MATCH_UUID) : query.in('id', allIds)
       }
     }
 
@@ -154,7 +185,7 @@ export default async function DemandasPage({
             type="text"
             name="busca"
             defaultValue={searchParams.busca ?? ''}
-            placeholder="Buscar por cliente, título ou nº do processo"
+            placeholder="Buscar por cliente (nome/CPF/CNPJ) ou título"
             className="w-full rounded-md border border-white/10 bg-[#0a192f] px-3 py-2 text-sm text-white placeholder:text-gray-500"
             data-demandas-busca
           />

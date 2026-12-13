@@ -32,7 +32,10 @@ export async function GET(_req: Request, ctx: { params: { id: string } }) {
   if (!clienteData) return NextResponse.json({ error: 'Cliente não encontrado.' }, { status: 404 })
   const cliente = clienteData as ClienteRow
 
-  const { data: org } = await service.from('organizations').select('name, logo_url, cor_primaria, nome_fantasia_pdf').eq('id', access.organizationId).single()
+  const [{ data: org }, { data: end }] = await Promise.all([
+    service.from('organizations').select('name, logo_url, cor_primaria, nome_fantasia_pdf, phone').eq('id', access.organizationId).single(),
+    service.from('endereco').select('cnpj, razao_social, cep, logradouro, numero, complemento, bairro, cidade, estado, full_address').eq('organization_id', access.organizationId).maybeSingle(),
+  ])
 
   const { data: demandsRaw } = await service.from('demands')
     .select('id, title, status, created_at').eq('cliente_id', cliente.id).eq('organization_id', access.organizationId)
@@ -45,6 +48,33 @@ export async function GET(_req: Request, ctx: { params: { id: string } }) {
 
   const logoUri = await logoDataUri(service, (org?.logo_url as string | null) ?? null)
 
+  // Formatação dos campos do rodapé — tudo opcional, campos vazios são omitidos no PDF.
+  const digits = (v: string | null | undefined) => String(v ?? '').replace(/\D/g, '')
+  const formatCnpj = (v: string | null | undefined) => {
+    const d = digits(v); if (d.length !== 14) return null
+    return `${d.slice(0,2)}.${d.slice(2,5)}.${d.slice(5,8)}/${d.slice(8,12)}-${d.slice(12,14)}`
+  }
+  const formatPhone = (v: string | null | undefined) => {
+    const d = digits(v); if (d.length < 10 || d.length > 11) return null
+    const ddd = d.slice(0, 2); const rest = d.slice(2)
+    return rest.length === 9 ? `(${ddd}) ${rest.slice(0,5)}-${rest.slice(5)}` : `(${ddd}) ${rest.slice(0,4)}-${rest.slice(4)}`
+  }
+  const formatCep = (v: string | null | undefined) => {
+    const d = digits(v); if (d.length !== 8) return null
+    return `${d.slice(0,5)}-${d.slice(5,8)}`
+  }
+  const enderecoInline = (() => {
+    if (!end) return null
+    const parts = [
+      [end.logradouro, end.numero].filter(Boolean).join(', '),
+      end.complemento,
+      end.bairro,
+      [end.cidade, end.estado].filter(Boolean).join('/'),
+      formatCep(end.cep) && `CEP ${formatCep(end.cep)}`,
+    ].filter(Boolean)
+    return parts.length === 0 ? null : parts.join(' · ')
+  })()
+
   const stream = await pdf(
     <RelatorioCliente
       cliente={cliente}
@@ -54,6 +84,12 @@ export async function GET(_req: Request, ctx: { params: { id: string } }) {
         nomeFantasia: (org as { nome_fantasia_pdf?: string | null; name: string } | null)?.nome_fantasia_pdf || (org?.name as string) || 'PennaJus',
         corPrimaria: (org as { cor_primaria?: string | null } | null)?.cor_primaria || '#0a192f',
         logoDataUri: logoUri,
+      }}
+      orgFooter={{
+        nome: (end?.razao_social as string | null) || (org?.name as string) || 'PennaJus',
+        cnpjFormatado: formatCnpj(end?.cnpj as string | null),
+        telefoneFormatado: formatPhone((org as { phone?: string | null } | null)?.phone ?? null),
+        enderecoInline,
       }}
     />,
   ).toBuffer() as NodeJS.ReadableStream

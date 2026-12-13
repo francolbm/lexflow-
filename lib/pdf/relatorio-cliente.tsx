@@ -8,6 +8,13 @@ export interface OrgVisual {
   logoDataUri: string | null   // data URI do logo quando houver; null = só o nome
 }
 
+export interface OrgFooter {
+  nome: string                       // razão social quando houver, senão organizations.name
+  cnpjFormatado: string | null       // 'XX.XXX.XXX/XXXX-XX' ou null
+  telefoneFormatado: string | null   // '(XX) XXXXX-XXXX' ou null
+  enderecoInline: string | null      // 'logradouro, nº · complemento · bairro · cidade/UF · CEP XXXXX-XXX' ou null
+}
+
 export interface RelatorioDemand {
   id: string
   title: string
@@ -40,6 +47,9 @@ export function buildStyles(cor: string) {
     cellStatus: { flex: 1 },
     cellDate: { flex: 1, textAlign: 'right' },
     footer: { position: 'absolute', bottom: 24, left: 40, right: 40, borderTopWidth: 1, borderTopColor: '#e5e7eb', paddingTop: 6, fontSize: 8, color: '#9ca3af', textAlign: 'center' },
+    footerLine1: { fontSize: 8, color: '#374151', marginBottom: 2 },
+    footerLine2: { fontSize: 7, color: '#6b7280', marginBottom: 2 },
+    footerLine3: { fontSize: 7, color: '#9ca3af' },
     logo: { width: 50, height: 50 },
   })
 }
@@ -63,12 +73,13 @@ function formatDateBR(iso: string | null | undefined) {
 }
 
 export function RelatorioCliente({
-  cliente, demands, kpis, orgVisual,
+  cliente, demands, kpis, orgVisual, orgFooter,
 }: {
   cliente: ClienteRow
   demands: RelatorioDemand[]
   kpis: RelatorioKpis
   orgVisual: OrgVisual
+  orgFooter?: OrgFooter
 }) {
   const cor = /^#[0-9a-fA-F]{6}$/.test(orgVisual.corPrimaria) ? orgVisual.corPrimaria : '#0a192f'
   const styles = buildStyles(cor)
@@ -122,7 +133,22 @@ export function RelatorioCliente({
           </View>
         )}
 
-        <Text style={styles.footer} fixed render={({ pageNumber, totalPages }) => `Gerado por PennaJus · pennajus.com · ${pageNumber}/${totalPages}`} />
+        <View style={styles.footer} fixed>
+          {orgFooter && (() => {
+            const linha1Parts = [
+              orgFooter.nome,
+              orgFooter.cnpjFormatado && `CNPJ ${orgFooter.cnpjFormatado}`,
+              orgFooter.telefoneFormatado && `Tel ${orgFooter.telefoneFormatado}`,
+            ].filter(Boolean) as string[]
+            return (
+              <>
+                {linha1Parts.length > 0 && <Text style={styles.footerLine1}>{linha1Parts.join(' · ')}</Text>}
+                {orgFooter.enderecoInline && <Text style={styles.footerLine2}>{orgFooter.enderecoInline}</Text>}
+              </>
+            )
+          })()}
+          <Text style={styles.footerLine3} render={({ pageNumber, totalPages }) => `Gerado por PennaJus · pennajus.com · ${pageNumber}/${totalPages}`} />
+        </View>
       </Page>
     </Document>
   )
