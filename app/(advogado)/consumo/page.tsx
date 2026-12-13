@@ -6,7 +6,7 @@ import { Activity, FileText, AlertTriangle, Scale } from 'lucide-react'
 import { fetchUsageEvents } from '@/lib/consumo/queries'
 import { byUser, monthlySeries } from '@/lib/consumo/aggregates'
 import { summarizeEscritorio } from '@/lib/consumo/escritorio'
-import { getDemandUsage, fmtResetDate } from '@/lib/quota'
+import { getDemandUsage, getDemandUsageForMonth, fmtResetDate } from '@/lib/quota'
 import { VerticalBars } from '@/components/consumo/VerticalBars'
 
 // Painel B — admin/advogado do escritório. Fala "demandas", nunca R$/tokens/modelo.
@@ -58,10 +58,24 @@ export default async function ConsumoEscritorioPage({ searchParams }: Props) {
   const periodo = searchParams.periodo === 'mes-passado' ? 'mes-passado' : 'mes-atual'
   const { from, to, label } = rangeFor(periodo)
 
+  // Pra "Mês passado" a barra vira retrovisor: contamos demandas criadas no mês
+  // selecionado, não o ciclo corrente. Extraímos (y, m) em São Paulo a partir
+  // de `from`, que é 00:00 do dia 1 do mês selecionado em America/Sao_Paulo.
+  const fmtYM = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo',
+    year: 'numeric',
+    month: '2-digit',
+  })
+  const [yStr, mStr] = fmtYM.format(from).split('-')
+  const year = parseInt(yStr, 10)
+  const month = parseInt(mStr, 10)
+
   const service = createServiceClient()
   const [events, usage, profilesOfOrg] = await Promise.all([
     fetchUsageEvents(service, { from, to, orgId }),
-    getDemandUsage(supabase, orgId),
+    periodo === 'mes-passado'
+      ? getDemandUsageForMonth(supabase, orgId, year, month)
+      : getDemandUsage(supabase, orgId),
     service.from('profiles')
       .select('id, full_name, role')
       .in('id', (await service.from('organization_members').select('user_id').eq('organization_id', orgId)).data?.map((m: any) => m.user_id) ?? []),
@@ -82,6 +96,18 @@ export default async function ConsumoEscritorioPage({ searchParams }: Props) {
 
   const quotaPercent = usage?.percent ?? 0
   const quotaColor = barColor(quotaPercent)
+
+  // Rótulo da barra: "neste ciclo · renova em ..." pro mês atual; no retrovisor,
+  // "em <Mês>/<AAAA> · ciclo encerrado em ...".
+  const monthNameFmt = new Intl.DateTimeFormat('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
+    month: 'long',
+  })
+  const monthName = monthNameFmt.format(from).replace(/^./, (c) => c.toUpperCase())
+  const quotaWhen = periodo === 'mes-passado'
+    ? `em ${monthName}/${year}`
+    : 'neste ciclo'
+  const quotaResetLabel = periodo === 'mes-passado' ? 'ciclo encerrado em' : 'renova em'
 
   return (
     <div style={{ minHeight: '100vh', backgroundColor: '#060f1e' }}>
@@ -118,7 +144,7 @@ export default async function ConsumoEscritorioPage({ searchParams }: Props) {
                 <div>
                   <h3 className="text-white font-semibold">Plano do escritório</h3>
                   <p className="text-gray-400 text-sm mt-1">
-                    {usage.used} de {usage.quota} demandas usadas neste ciclo · renova em {fmtResetDate(usage.resetsAt)}
+                    {usage.used} de {usage.quota} demandas usadas {quotaWhen} · {quotaResetLabel} {fmtResetDate(usage.resetsAt)}
                   </p>
                 </div>
                 <span className="text-2xl font-bold" style={{ color: quotaColor }}>{quotaPercent}%</span>

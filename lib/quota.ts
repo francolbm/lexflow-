@@ -34,5 +34,30 @@ export async function getDemandUsage(supabase: SupabaseClient, orgId: string): P
   }
 }
 
+// Variante histórica: conta demandas CRIADAS num mês específico (year, month).
+// Usada pela barra do /consumo quando o filtro é "Mês passado". A regra "pula
+// equipe PennaJus (admin/operador)" vive na RPC org_demand_usage_for_month,
+// pra não divergir do trigger trg_consume_demand_quota.
+export async function getDemandUsageForMonth(
+  supabase: SupabaseClient,
+  orgId: string,
+  year: number,
+  month: number,
+): Promise<DemandUsage | null> {
+  const { data } = await supabase.rpc('org_demand_usage_for_month', { org: orgId, y: year, m: month }).maybeSingle<{
+    used: number; quota: number; period_start: string; resets_at: string
+  }>()
+  if (!data) return null
+  const percent = data.quota > 0 ? Math.round((data.used / data.quota) * 100) : 100
+  return {
+    used: data.used,
+    quota: data.quota,
+    resetsAt: data.resets_at,
+    percent,
+    blocked: data.used >= data.quota,
+    warn: percent >= QUOTA_WARN_PERCENT,
+  }
+}
+
 export const fmtResetDate = (iso: string) =>
   new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })
