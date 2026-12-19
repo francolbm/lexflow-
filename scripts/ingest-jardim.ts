@@ -22,17 +22,34 @@ export interface EmbeddedChunk {
 }
 
 export function chunksToUpsertRows(embedded: EmbeddedChunk[]) {
-  return embedded.map(({ chunk, embedding, provider }) => {
+  const seen = new Set<string>()
+  const rows: Array<{
+    codigo: string
+    numero: string
+    texto: string
+    materia: unknown
+    revogado: boolean
+    urn: string
+    ementa_lei: string
+    fonte_url: string | null
+    baixado_em: string
+    embedding: string
+    embedding_provider: 'voyage' | 'openai'
+  }> = []
+  for (const { chunk, embedding, provider } of embedded) {
     if (embedding.length !== EMBED_DIM) {
       throw new Error(
         `chunksToUpsertRows: embedding dim ${embedding.length} !== ${EMBED_DIM} em ${chunk.codigo} Art. ${chunk.numero}`,
       )
     }
-    return {
+    const key = `${chunk.codigo}::${chunk.numero}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    rows.push({
       codigo: chunk.codigo,
       numero: chunk.numero,
       texto: chunk.texto,
-      materia: chunk.materia as any,
+      materia: chunk.materia as unknown,
       revogado: chunk.revogado,
       urn: chunk.urn,
       ementa_lei: chunk.ementa_lei,
@@ -40,8 +57,18 @@ export function chunksToUpsertRows(embedded: EmbeddedChunk[]) {
       baixado_em: chunk.baixado_em,
       embedding: JSON.stringify(embedding),
       embedding_provider: provider,
-    }
-  })
+    })
+  }
+  return rows
+}
+
+function isLocalHost(url: string): boolean {
+  try {
+    const u = new URL(url)
+    return u.hostname === '127.0.0.1' || u.hostname === 'localhost' || u.hostname === '[::1]'
+  } catch {
+    return false
+  }
 }
 
 function buildMetaCF(): LawFrontmatter {
@@ -71,15 +98,25 @@ async function main() {
   const args = process.argv.slice(2)
   const codigoArg = args.find((a) => a.startsWith('--codigo='))?.split('=')[1]
   const dryRun = args.includes('--dry-run')
+  const allowRemote = args.includes('--allow-remote')
 
   const laws = codigoArg ? LAWS_FASE_0.filter((l) => l.codigo === codigoArg) : LAWS_FASE_0
   if (laws.length === 0) throw new Error(`código desconhecido: ${codigoArg}`)
 
-  const supabase = dryRun
-    ? null
-    : createClient(process.env.SUPABASE_URL ?? '', process.env.SUPABASE_SERVICE_ROLE_KEY ?? '', {
-        auth: { persistSession: false },
-      })
+  let supabase: ReturnType<typeof createClient> | null = null
+  if (!dryRun) {
+    const url = process.env.SUPABASE_URL
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+    if (!url || !key) {
+      throw new Error('SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY devem estar definidos (ex: --env-file=.env.jardim.local)')
+    }
+    if (!isLocalHost(url) && !allowRemote) {
+      throw new Error(
+        `ingestão remota bloqueada (URL ${url}). Para gravar em produção, passar --allow-remote (requer autorização digitada do Franco).`,
+      )
+    }
+    supabase = createClient(url, key, { auth: { persistSession: false } })
+  }
 
   const sha = await resolveMainSha()
   console.log(`ctresb/leis main sha: ${sha}`)
@@ -102,7 +139,7 @@ async function main() {
     for (let i = 0; i < rows.length; i += 200) {
       const { error } = await supabase
         .from('knowledge_chunks')
-        .upsert(rows.slice(i, i + 200), { onConflict: 'codigo,numero' })
+        .upsert(rows.slice(i, i + 200) as never[], { onConflict: 'codigo,numero' })
       if (error) throw new Error(`upsert ${law.codigo}: ${error.message}`)
     }
 
