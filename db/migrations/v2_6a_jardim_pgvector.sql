@@ -17,7 +17,13 @@
 
 begin;
 
-create extension if not exists vector;
+-- pgvector no schema extensions (mesmo padrão de v2_4b_unaccent_schema.sql;
+-- evita o advisor extension_in_public). search_path da sessão e da RPC incluem
+-- extensions para resolver o tipo vector e o operador <=>.
+create schema if not exists extensions;
+grant usage on schema extensions to postgres, anon, authenticated, service_role;
+create extension if not exists vector with schema extensions;
+set local search_path = public, extensions;
 
 create table if not exists public.knowledge_chunks (
   id uuid primary key default gen_random_uuid(),
@@ -28,7 +34,7 @@ create table if not exists public.knowledge_chunks (
   revogado boolean not null default false,
   urn text not null,
   ementa_lei text,
-  fonte_url text,
+  fonte_url text not null,
   baixado_em date not null,
   embedding vector(1024) not null,
   embedding_provider text not null,
@@ -48,6 +54,8 @@ alter table public.knowledge_chunks enable row level security;
 
 -- RLS: leitura pública (conteúdo é lei federal, domínio público).
 -- Escrita bloqueada no cliente — só service_role (ingestão via script) altera.
+drop policy if exists knowledge_chunks_read_all on public.knowledge_chunks;
+
 create policy knowledge_chunks_read_all
   on public.knowledge_chunks
   for select
@@ -79,7 +87,7 @@ returns table (
 language sql
 stable
 security definer
-set search_path = public
+set search_path = public, extensions
 as $$
   select
     kc.id,
