@@ -56,6 +56,23 @@ describe('retrieveLegislacao', () => {
     expect(onError).toHaveBeenCalledWith('embed', expect.any(Error))
   })
 
+  it('onError é chamado quando rpc retorna error', async () => {
+    const embedImpl = vi.fn().mockResolvedValue({ embedding: new Array(1024).fill(0), provider: 'voyage', ms: 10 })
+    const supabase = { rpc: vi.fn().mockResolvedValue({ data: null, error: { message: 'db down' } }) }
+    const onError = vi.fn()
+    await retrieveLegislacao('x', { supabase: supabase as any, embedImpl: embedImpl as any, onError })
+    expect(onError).toHaveBeenCalledWith('rpc', expect.anything())
+  })
+
+  it('onError é chamado APENAS UMA VEZ se callback do usuário lança', async () => {
+    const embedImpl = vi.fn().mockResolvedValue({ embedding: new Array(1024).fill(0), provider: 'voyage', ms: 10 })
+    const supabase = { rpc: vi.fn().mockResolvedValue({ data: null, error: { message: 'x' } }) }
+    const onError = vi.fn().mockImplementation(() => { throw new Error('user cb exploded') })
+    const r = await retrieveLegislacao('x', { supabase: supabase as any, embedImpl: embedImpl as any, onError })
+    expect(r).toEqual([])
+    expect(onError).toHaveBeenCalledTimes(1)
+  })
+
   it('aplica codigosFilter na RPC', async () => {
     const embedImpl = vi.fn().mockResolvedValue({ embedding: new Array(1024).fill(0), provider: 'voyage', ms: 10 })
     const supabase = { rpc: vi.fn().mockResolvedValue({ data: [], error: null }) }

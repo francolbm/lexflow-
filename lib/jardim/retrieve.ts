@@ -47,6 +47,18 @@ export async function retrieveLegislacao(
   const codigosFilter = options.codigosFilter ?? []
 
   let stage: 'embed' | 'rpc' | 'client' = 'client'
+  let reported = false
+  // onError é chamado no máximo uma vez por falha; se o callback do chamador
+  // lançar, o erro é engolido para não quebrar o fallback silencioso.
+  const notify = (s: 'embed' | 'rpc' | 'client', err: unknown) => {
+    if (reported) return
+    reported = true
+    try {
+      options.onError?.(s, err)
+    } catch {
+      // onError do chamador não pode quebrar o fallback silencioso
+    }
+  }
   try {
     stage = 'embed'
     const e = await embedImpl(query)
@@ -62,16 +74,16 @@ export async function retrieveLegislacao(
       codigos_filter: codigosFilter,
     })
     if (error) {
-      options.onError?.('rpc', error)
+      notify('rpc', error)
       return []
     }
-    return Array.isArray(data) ? (data as RetrievedChunk[]) : []
-  } catch (err) {
-    try {
-      options.onError?.(stage, err)
-    } catch {
-      // onError do chamador não pode quebrar o fallback silencioso
+    if (!Array.isArray(data)) {
+      notify('rpc', new Error('data não-array retornado pela RPC'))
+      return []
     }
+    return data as RetrievedChunk[]
+  } catch (err) {
+    notify(stage, err)
     return []
   }
 }
