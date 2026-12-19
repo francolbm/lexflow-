@@ -15,4 +15,12 @@ describe('formatRetrievedForPrompt', () => {
     expect(out).toContain('urn:lex:br:')
     expect(out).toContain('boa-fé')
   })
+
+  it('inclui instrução explícita de citar URN (Portaria CNJ 374/2026 §5º)', () => {
+    const out = formatRetrievedForPrompt([
+      { codigo: 'CPC', numero: '5', texto: 'x', materia: [], urn: 'u', fonte_url: null, score: 0.9 },
+    ])
+    expect(out).toContain('Portaria CNJ 374/2026')
+    expect(out).toMatch(/indique a URN|cite a URN/i)
+  })
 })

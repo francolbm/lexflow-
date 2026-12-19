@@ -84,6 +84,32 @@ function buildMetaCF(): LawFrontmatter {
   }
 }
 
+function buildMetaADCT(): LawFrontmatter {
+  return {
+    titulo: 'Ato das Disposições Constitucionais Transitórias',
+    tipo: '',
+    numero: '',
+    data: '',
+    versao_texto: '',
+    urn: 'urn:lex:br:federal:ato.disposicoes.constitucionais.transitorias:1988-10-05;1988',
+    fonte: 'https://www.planalto.gov.br/ccivil_03/constituicao/constituicaocompilado.htm',
+    baixado_em: new Date().toISOString().slice(0, 10),
+  }
+}
+
+const ADCT_HEADER_RE = /^#\s+ATO\s+DAS\s+DISPOSI[ÇC][ÕO]ES\s+CONSTITUCIONAIS\s+TRANSIT[ÓO]RIAS\s*$/mi
+
+export function splitConstitutionMarkdown(markdown: string): { cf: string; adct: string } {
+  const match = ADCT_HEADER_RE.exec(markdown)
+  if (!match) {
+    throw new Error('splitConstitutionMarkdown: header "ATO DAS DISPOSIÇÕES CONSTITUCIONAIS TRANSITÓRIAS" não encontrado')
+  }
+  return {
+    cf: markdown.slice(0, match.index),
+    adct: markdown.slice(match.index + match[0].length),
+  }
+}
+
 async function embedAll(chunks: ArticleChunk[]): Promise<EmbeddedChunk[]> {
   const out: EmbeddedChunk[] = []
   for (let i = 0; i < chunks.length; i += CONCURRENCY) {
@@ -124,10 +150,16 @@ async function main() {
   for (const law of laws) {
     const t0 = Date.now()
     const { markdown } = await downloadLaw(law, sha, CACHE_DIR)
-    const parsed =
-      law.codigo === 'CF'
-        ? parseConstitutionDocument(markdown, 'CF', buildMetaCF())
-        : parseLawDocument(markdown, law.codigo)
+    let parsed
+    if (law.codigo === 'CF') {
+      const { cf } = splitConstitutionMarkdown(markdown)
+      parsed = parseConstitutionDocument(cf, 'CF', buildMetaCF())
+    } else if (law.codigo === 'ADCT') {
+      const { adct } = splitConstitutionMarkdown(markdown)
+      parsed = parseConstitutionDocument(adct, 'ADCT', buildMetaADCT())
+    } else {
+      parsed = parseLawDocument(markdown, law.codigo)
+    }
 
     if (dryRun || !supabase) {
       console.log(`[dry-run] ${law.codigo}: would upsert ${parsed.chunks.length} chunks`)

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { chunksToUpsertRows } from './ingest-jardim'
+import { chunksToUpsertRows, splitConstitutionMarkdown } from './ingest-jardim'
 
 describe('chunksToUpsertRows', () => {
   it('monta rows com conflito-alvo (codigo, numero) correto', () => {
@@ -12,6 +12,20 @@ describe('chunksToUpsertRows', () => {
   it('Review Focus #2: rejeita embedding com dim ≠ 1024', () => {
     const chunk = { codigo: 'CPC', numero: '1', texto: 'x', materia: [], revogado: false, urn: 'u', ementa_lei: 'e', fonte_url: 'f', baixado_em: '2026-12-20' }
     expect(() => chunksToUpsertRows([{ chunk, embedding: new Array(1536).fill(0), provider: 'openai' }])).toThrow(/dim/i)
+  })
+
+  it('splitConstitutionMarkdown separa CF de ADCT no header canônico', () => {
+    const md = `# Constituição\n\n**Art. 1º** cf-art-1\n\n**Art. 2º** cf-art-2\n\n# ATO DAS DISPOSIÇÕES CONSTITUCIONAIS TRANSITÓRIAS\n\n**Art. 1º** adct-art-1\n`
+    const { cf, adct } = splitConstitutionMarkdown(md)
+    expect(cf).toContain('cf-art-1')
+    expect(cf).toContain('cf-art-2')
+    expect(cf).not.toContain('adct-art-1')
+    expect(adct).toContain('adct-art-1')
+    expect(adct).not.toContain('cf-art-1')
+  })
+
+  it('splitConstitutionMarkdown lança se o header ADCT não estiver presente', () => {
+    expect(() => splitConstitutionMarkdown('# Sem ADCT\n\n**Art. 1º** x')).toThrow(/ADCT|TRANSIT/i)
   })
 
   it('deduplica (codigo, numero) dentro do mesmo batch pra não quebrar ON CONFLICT', () => {

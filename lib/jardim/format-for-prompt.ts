@@ -7,5 +7,6 @@ export function formatRetrievedForPrompt(chunks: RetrievedChunk[]): string {
     const fonte = c.fonte_url ? `${c.urn} (${c.fonte_url})` : c.urn
     return `[${c.codigo} Art. ${c.numero} — score ${c.score.toFixed(2)}]\n${c.texto}\nFonte: ${fonte}\n\n`
   })
-  return `FONTES DO JARDIM MURADO - LEGISLAÇÃO\n\n${items.join('')}`.trimEnd()
+  const cnjInstrucao = 'Ao citar qualquer trecho literal acima no texto final da peça, indique a URN entre parênteses. Portaria CNJ 374/2026 §5º.'
+  return `FONTES DO JARDIM MURADO - LEGISLAÇÃO\n\n${items.join('')}${cnjInstrucao}`.trimEnd()
 }
