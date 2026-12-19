@@ -41,3 +41,4 @@ public/logo-eagle.old.png
 
 # superpowers workspace (ledgers de execução, scratch — não publicar)
 .superpowers/
+.env.jardim.*
