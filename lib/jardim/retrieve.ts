@@ -16,8 +16,8 @@ export interface RetrieveOptions {
   topK?: number
   codigosFilter?: string[]
   supabase?: SupabaseClient
-  timeoutMs?: number
   embedImpl?: typeof embed
+  onError?: (stage: 'embed' | 'rpc' | 'client', err: unknown) => void
 }
 
 let lazyClient: SupabaseClient | null = null
@@ -32,8 +32,10 @@ function getDefaultClient(): SupabaseClient {
   return lazyClient
 }
 
-// Busca semântica de chunks legislativos. Falhas (embed ou RPC) são engolidas
-// e viram [] — o chamador decide o fallback.
+// Busca semântica de chunks legislativos. Qualquer falha (criação do client,
+// embed ou RPC) é engolida e vira [] — o chamador decide o fallback. Se
+// options.onError for passado, ele é chamado com o estágio antes do []
+// para o chamador poder registrar (ex.: audit_logs).
 export async function retrieveLegislacao(
   query: string,
   options: RetrieveOptions = {},
@@ -44,20 +46,32 @@ export async function retrieveLegislacao(
   const topK = options.topK ?? 5
   const codigosFilter = options.codigosFilter ?? []
 
-  let queryEmbedding: string
+  let stage: 'embed' | 'rpc' | 'client' = 'client'
   try {
+    stage = 'embed'
     const e = await embedImpl(query)
-    queryEmbedding = JSON.stringify(e.embedding)
-  } catch {
+    const queryEmbedding = JSON.stringify(e.embedding)
+
+    stage = 'client'
+    const supabase = options.supabase ?? getDefaultClient()
+
+    stage = 'rpc'
+    const { data, error } = await supabase.rpc('match_knowledge_chunks', {
+      query_embedding: queryEmbedding,
+      match_count: topK,
+      codigos_filter: codigosFilter,
+    })
+    if (error) {
+      options.onError?.('rpc', error)
+      return []
+    }
+    return Array.isArray(data) ? (data as RetrievedChunk[]) : []
+  } catch (err) {
+    try {
+      options.onError?.(stage, err)
+    } catch {
+      // onError do chamador não pode quebrar o fallback silencioso
+    }
     return []
   }
-
-  const supabase = options.supabase ?? getDefaultClient()
-  const { data, error } = await supabase.rpc('match_knowledge_chunks', {
-    query_embedding: queryEmbedding,
-    match_count: topK,
-    codigos_filter: codigosFilter,
-  })
-  if (error || !data) return []
-  return data as RetrievedChunk[]
 }

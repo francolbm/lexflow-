@@ -35,6 +35,27 @@ describe('retrieveLegislacao', () => {
     expect(r).toEqual([])
   })
 
+  it('Review Focus #1: rpc que rejeita (não só retorna error) retorna []', async () => {
+    const embedImpl = vi.fn().mockResolvedValue({ embedding: new Array(1024).fill(0), provider: 'voyage', ms: 10 })
+    const supabase = { rpc: vi.fn().mockRejectedValue(new Error('network down')) }
+    const r = await retrieveLegislacao('x', { supabase: supabase as any, embedImpl: embedImpl as any })
+    expect(r).toEqual([])
+  })
+
+  it('data não-array retorna []', async () => {
+    const embedImpl = vi.fn().mockResolvedValue({ embedding: new Array(1024).fill(0), provider: 'voyage', ms: 10 })
+    const supabase = { rpc: vi.fn().mockResolvedValue({ data: 'not an array', error: null }) }
+    const r = await retrieveLegislacao('x', { supabase: supabase as any, embedImpl: embedImpl as any })
+    expect(r).toEqual([])
+  })
+
+  it('onError é chamado quando embed falha', async () => {
+    const embedImpl = vi.fn().mockRejectedValue(new Error('voyage 500'))
+    const onError = vi.fn()
+    await retrieveLegislacao('x', { embedImpl: embedImpl as any, supabase: {} as any, onError })
+    expect(onError).toHaveBeenCalledWith('embed', expect.any(Error))
+  })
+
   it('aplica codigosFilter na RPC', async () => {
     const embedImpl = vi.fn().mockResolvedValue({ embedding: new Array(1024).fill(0), provider: 'voyage', ms: 10 })
     const supabase = { rpc: vi.fn().mockResolvedValue({ data: [], error: null }) }
