@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { LawSource } from './laws'
 
@@ -11,6 +11,8 @@ export async function downloadLaw(
   cacheDir: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<{ markdown: string; fromCache: boolean }> {
+  if (!/^[A-Za-z0-9]{3,40}$/.test(sha)) throw new Error(`downloadLaw: sha inválido: ${sha}`)
+
   const cachePath = join(cacheDir, `${source.codigo}-${sha}.md`)
 
   if (existsSync(cachePath)) {
@@ -23,9 +25,12 @@ export async function downloadLaw(
     throw new Error(`fetch ${source.codigo}: ${res.status}`)
   }
   const markdown = await res.text()
+  if (markdown.length === 0) throw new Error(`downloadLaw: resposta vazia de ${source.codigo}`)
 
   await mkdir(cacheDir, { recursive: true })
-  await writeFile(cachePath, markdown, 'utf8')
+  const tmpPath = `${cachePath}.tmp-${process.pid}-${Math.random().toString(36).slice(2)}`
+  await writeFile(tmpPath, markdown, 'utf8')
+  await rename(tmpPath, cachePath)
   return { markdown, fromCache: false }
 }
 
@@ -34,6 +39,8 @@ export async function resolveMainSha(fetchImpl: typeof fetch = fetch): Promise<s
   if (!res.ok) {
     throw new Error(`resolveMainSha: ${res.status}`)
   }
-  const body = (await res.json()) as { commit: { sha: string } }
-  return body.commit.sha
+  const body = (await res.json()) as { commit?: { sha?: unknown } } | null
+  const sha = body?.commit?.sha
+  if (typeof sha !== 'string' || !sha) throw new Error('resolveMainSha: resposta sem commit.sha')
+  return sha
 }

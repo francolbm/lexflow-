@@ -45,4 +45,9 @@ describe('resolveMainSha', () => {
     const sha = await resolveMainSha(fetchImpl as any)
     expect(sha).toBe('abcdef1234')
   })
+
+  it('lança se resposta não tem commit.sha', async () => {
+    const fetchImpl = async () => new Response(JSON.stringify({ commit: {} }))
+    await expect(resolveMainSha(fetchImpl as any)).rejects.toThrow(/commit\.sha/)
+  })
 })
