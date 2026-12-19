@@ -3,6 +3,7 @@
 import { generateWithClaudeDetailed, TRUNCATION_NOTICE, type ClaudeUsage } from '@/lib/ai/claude'
 import { extractSupportFilesText } from '@/lib/ai/extract-text'
 import { findMissingRequested } from '@/lib/ai/requested-values'
+import { maybeRetrieveForProduce } from '@/lib/jardim/produce-helper'
 import type { createServiceClient } from '@/lib/supabase/server'
 
 type Db = ReturnType<typeof createServiceClient>
@@ -563,7 +564,9 @@ Gere a minuta completa para este documento.`
     ? `\n\nMAPA ESTRUTURADO DO PROCESSO (extraído por IA da cópia integral — use como fonte primária de fatos, números e datas):\n${formatProcessMapForPrompt(reading.map_json)}\n`
     : ''
 
-  const ai = await generateWithClaudeDetailed(DRAFT_SYSTEM_PROMPT, userPrompt + processMapBlock)
+  const jardimBlock = await maybeRetrieveForProduce(demand.briefing ?? '', demand.strategic_notes)
+  const finalUserPrompt = jardimBlock ? `${jardimBlock}\n\n${userPrompt}` : userPrompt
+  const ai = await generateWithClaudeDetailed(DRAFT_SYSTEM_PROMPT, finalUserPrompt + processMapBlock)
   const { text, auditExtra } = finalizeAiText(ai)
 
   const { count } = await db.from('deliveries').select('id', { count: 'exact', head: true }).eq('demand_id', demandId)
@@ -642,7 +645,9 @@ ${previousText}
 
 Agora devolva a minuta completa, com o ajuste integralmente aplicado conforme protocolo. Mantenha os ajustes anteriores já aplicados — não desfaça nenhum — e seja fiel ao briefing original para não inventar fatos além do que o briefing ou um ajuste anterior disse.`
 
-  const ai = await generateWithClaudeDetailed(ADJUST_SYSTEM_PROMPT, userPrompt)
+  const jardimBlock = await maybeRetrieveForProduce(demand.briefing ?? '', demand.strategic_notes)
+  const finalUserPrompt = jardimBlock ? `${jardimBlock}\n\n${userPrompt}` : userPrompt
+  const ai = await generateWithClaudeDetailed(ADJUST_SYSTEM_PROMPT, finalUserPrompt)
   const { text, auditExtra } = finalizeAiText(ai)
   const versionNo = last.version_no + 1
   // aviso ao revisor (aparece na prévia, nunca na peça): o que o pedido citou e a versão não trouxe
