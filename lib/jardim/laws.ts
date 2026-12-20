@@ -24,12 +24,12 @@ function law(codigo: string, titulo: string, githubPath: string): LawSource {
 export const LAWS_FASE_0: readonly LawSource[] = [
   law('CF', 'Constituição Federal', 'constituicao.md'),
   law('ADCT', 'Ato das Disposições Constitucionais Transitórias', 'constituicao.md'),
-  law('LINDB', 'Lei de Introdução às Normas do Direito Brasileiro', 'federal/decretos-lei/1942/decreto-lei-4657-1942-09-04.md'),
+  law('LINDB', 'Lei de Introdução às Normas do Direito Brasileiro', 'federal/decretos-lei/1942/del-4657-1942-09-04.md'),
   law('CC', 'Código Civil', 'federal/leis-ordinarias/2002/lei-10406-2002-01-10.md'),
   law('CPC', 'Código de Processo Civil', 'federal/leis-ordinarias/2015/lei-13105-2015-03-16.md'),
   law('CDC', 'Código de Defesa do Consumidor', 'federal/leis-ordinarias/1990/lei-8078-1990-09-11.md'),
   law('ECA', 'Estatuto da Criança e do Adolescente', 'federal/leis-ordinarias/1990/lei-8069-1990-07-13.md'),
   law('LBI', 'Lei Brasileira de Inclusão da Pessoa com Deficiência', 'federal/leis-ordinarias/2015/lei-13146-2015-07-06.md'),
   law('LLOC', 'Lei do Inquilinato (Locações)', 'federal/leis-ordinarias/1991/lei-8245-1991-10-18.md'),
-  law('CLT', 'Consolidação das Leis do Trabalho', 'federal/decretos-lei/1943/decreto-lei-5452-1943-05-01.md'),
+  law('CLT', 'Consolidação das Leis do Trabalho', 'federal/decretos-lei/1943/del-5452-1943-05-01.md'),
 ]
