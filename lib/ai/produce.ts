@@ -564,8 +564,8 @@ Gere a minuta completa para este documento.`
     ? `\n\nMAPA ESTRUTURADO DO PROCESSO (extraído por IA da cópia integral — use como fonte primária de fatos, números e datas):\n${formatProcessMapForPrompt(reading.map_json)}\n`
     : ''
 
-  const jardimBlock = await maybeRetrieveForProduce(demand.briefing ?? '', demand.strategic_notes)
-  const finalUserPrompt = jardimBlock ? `${jardimBlock}\n\n${userPrompt}` : userPrompt
+  const jardim = await maybeRetrieveForProduce([demand.objective, demand.facts, demand.strategic_notes])
+  const finalUserPrompt = jardim.block ? `${jardim.block}\n\n${userPrompt}` : userPrompt
   const ai = await generateWithClaudeDetailed(DRAFT_SYSTEM_PROMPT, finalUserPrompt + processMapBlock)
   const { text, auditExtra } = finalizeAiText(ai)
 
@@ -575,7 +575,12 @@ Gere a minuta completa para este documento.`
     'Rascunho gerado por IA — aguardando supervisão do assistente',
     {
       action: 'ai_generate_draft',
-      extra: { used_process_map: !!reading?.map_json, ...auditExtra },
+      extra: {
+        used_process_map: !!reading?.map_json,
+        jardim_chunks_count: jardim.chunks.length,
+        jardim_chunks: jardim.chunks.map(c => ({ codigo: c.codigo, numero: c.numero, score: c.score })),
+        ...auditExtra,
+      },
       ai: { usage: ai.usage, model: ai.model },
     })
   return { deliveryId, versionNo, text, truncated: ai.truncated }
@@ -645,8 +650,8 @@ ${previousText}
 
 Agora devolva a minuta completa, com o ajuste integralmente aplicado conforme protocolo. Mantenha os ajustes anteriores já aplicados — não desfaça nenhum — e seja fiel ao briefing original para não inventar fatos além do que o briefing ou um ajuste anterior disse.`
 
-  const jardimBlock = await maybeRetrieveForProduce(demand.briefing ?? '', demand.strategic_notes)
-  const finalUserPrompt = jardimBlock ? `${jardimBlock}\n\n${userPrompt}` : userPrompt
+  const jardim = await maybeRetrieveForProduce([demand.objective, demand.facts, demand.strategic_notes, demand.adjustment_notes])
+  const finalUserPrompt = jardim.block ? `${jardim.block}\n\n${userPrompt}` : userPrompt
   const ai = await generateWithClaudeDetailed(ADJUST_SYSTEM_PROMPT, finalUserPrompt)
   const { text, auditExtra } = finalizeAiText(ai)
   const versionNo = last.version_no + 1
@@ -656,7 +661,12 @@ Agora devolva a minuta completa, com o ajuste integralmente aplicado conforme pr
     'Ajuste aplicado por IA — aguardando supervisão do assistente',
     {
       action: 'ai_apply_adjustment', previous: { previous_version: last.version_no },
-      extra: { ...auditExtra, ...(missing.length ? { requested_values_missing: missing } : {}) },
+      extra: {
+        ...auditExtra,
+        jardim_chunks_count: jardim.chunks.length,
+        jardim_chunks: jardim.chunks.map(c => ({ codigo: c.codigo, numero: c.numero, score: c.score })),
+        ...(missing.length ? { requested_values_missing: missing } : {}),
+      },
       ai: { usage: ai.usage, model: ai.model },
     })
   return { deliveryId, versionNo, text, truncated: ai.truncated }

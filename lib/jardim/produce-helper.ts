@@ -7,13 +7,20 @@ export interface MaybeRetrieveDeps {
   retrieve?: (q: string, opts?: { codigosFilter?: string[], topK?: number }) => Promise<RetrievedChunk[]>
 }
 
-export async function maybeRetrieveForProduce(briefing: string, strategicNotes: string | null, deps?: MaybeRetrieveDeps): Promise<string> {
+export interface JardimLookup {
+  block: string
+  chunks: RetrievedChunk[]
+}
+
+const EMPTY: JardimLookup = { block: '', chunks: [] }
+
+export async function maybeRetrieveForProduce(parts: Array<string | null | undefined>, deps?: MaybeRetrieveDeps): Promise<JardimLookup> {
   const flag = deps?.flag ?? process.env.NEXT_PUBLIC_FEATURE_JARDIM_RAG
-  if (flag !== 'true') return ''
+  if (flag !== 'true') return EMPTY
   try {
-    const q = `${briefing ?? ''}\n\n${strategicNotes ?? ''}`.trim()
-    if (!q) return ''
+    const q = parts.filter((p): p is string => !!p && p.trim().length > 0).join('\n\n').trim()
+    if (!q) return EMPTY
     const chunks = await (deps?.retrieve ?? retrieveLegislacao)(q, { codigosFilter: LAWS_FASE_0.map(l => l.codigo), topK: 5 })
-    return formatRetrievedForPrompt(chunks)
-  } catch { return '' }
+    return { block: formatRetrievedForPrompt(chunks), chunks }
+  } catch { return EMPTY }
 }
