@@ -9,7 +9,12 @@ const REASON_LABEL: Record<string, string> = {
   low_retrieval: 'Recuperação fraca',
 }
 
-export function GapQueue({ initialGaps }: { initialGaps: TrainerGap[] }) {
+export type GapQueueItem = TrainerGap & {
+  demand: { title: string | null; area_of_law: string | null; facts_excerpt: string } | null
+  lawyer_name: string | null
+}
+
+export function GapQueue({ initialGaps }: { initialGaps: GapQueueItem[] }) {
   const [gaps, setGaps] = useState(initialGaps)
   const [openId, setOpenId] = useState<string | null>(null)
   const [ruling, setRuling] = useState('')
@@ -27,7 +32,7 @@ export function GapQueue({ initialGaps }: { initialGaps: TrainerGap[] }) {
       const res = await fetch(`/api/jurista/gaps/${id}/respond`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ trainer_ruling: ruling }),
+        body: JSON.stringify({ trainer_response: ruling.trim() }),
       })
       const json = await res.json().catch(() => ({}))
       if (!res.ok) {
@@ -55,19 +60,34 @@ export function GapQueue({ initialGaps }: { initialGaps: TrainerGap[] }) {
             >
               <div style={{ color: '#d4af37', fontSize: 12 }}>
                 {REASON_LABEL[g.reason] ?? g.reason}
-                {g.legal_area ? ` · ${g.legal_area}` : ''}
-                {g.artigo_lei ? ` · ${g.artigo_lei}` : ''}
+                {g.demand?.area_of_law ? ` · ${g.demand.area_of_law}` : ''}
+                {g.lawyer_name ? ` · ${g.lawyer_name}` : ''}
                 {' · '}{advogadoActionLabel(g.advogado_action)}
               </div>
               <div style={{ marginTop: 6, whiteSpace: open ? 'pre-wrap' : 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {g.trecho_recusado}
               </div>
+              {g.demand && (
+                <div style={{ color: '#9aa8bd', fontSize: 12, marginTop: 6 }}>
+                  {g.demand.title ? <strong>{g.demand.title}. </strong> : null}{g.demand.facts_excerpt}
+                </div>
+              )}
               <div style={{ color: '#8fa3bd', fontSize: 12, marginTop: 6 }}>
                 {new Date(g.created_at).toLocaleString('pt-BR')}
               </div>
             </button>
             {open && (
               <div style={{ marginTop: 12 }}>
+                {Object.keys(g.retrieval_scores ?? {}).length > 0 && (
+                  <div className="text-xs text-[#9aa8bd]" style={{ marginBottom: 8 }}>
+                    <div className="mb-1 font-medium">Confiança do retrieval:</div>
+                    <ul className="space-y-0.5">
+                      {Object.entries(g.retrieval_scores).map(([k, v]) => (
+                        <li key={k}>{k}: {typeof v === 'number' ? v.toFixed(3) : String(v)}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 <textarea
                   value={ruling}
                   onChange={e => setRuling(e.target.value)}

@@ -449,11 +449,9 @@ export interface TrainerGap {
   gap_contribution_id: string | null
   status: string
   created_at: string
+  trainer_response: string | null
+  trainer_response_at: string | null
   resolved_at: string | null
-  trainer_ruling?: string | null
-  legal_area?: string | null
-  artigo_lei?: string | null
-  updated_at?: string
 }
 
 export interface GapResolveInput {
