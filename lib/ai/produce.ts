@@ -4,6 +4,7 @@ import { generateWithClaudeDetailed, TRUNCATION_NOTICE, type ClaudeUsage } from 
 import { extractSupportFilesText } from '@/lib/ai/extract-text'
 import { findMissingRequested } from '@/lib/ai/requested-values'
 import { maybeRetrieveForProduce } from '@/lib/jardim/produce-helper'
+import { maybeRunCritico, buildRetrievalScores } from '@/lib/canal/produce-integration'
 import type { createServiceClient } from '@/lib/supabase/server'
 
 type Db = ReturnType<typeof createServiceClient>
@@ -568,6 +569,13 @@ Gere a minuta completa para este documento.`
   const finalUserPrompt = jardim.block ? `${jardim.block}\n\n${userPrompt}` : userPrompt
   const ai = await generateWithClaudeDetailed(DRAFT_SYSTEM_PROMPT, finalUserPrompt + processMapBlock)
   const { text, auditExtra } = finalizeAiText(ai)
+  const critico = await maybeRunCritico({
+    texto: text,
+    chunksRetrieved: jardim.chunks,
+    retrievalScores: buildRetrievalScores(jardim.chunks),
+    demandId: demand.id,
+    organizationId: demand.organization_id,
+  })
 
   const { count } = await db.from('deliveries').select('id', { count: 'exact', head: true }).eq('demand_id', demandId)
   const versionNo = (count || 0) + 1
@@ -581,6 +589,9 @@ Gere a minuta completa para este documento.`
         jardim_chunks: jardim.chunks.map(c => ({ codigo: c.codigo, numero: c.numero, score: c.score })),
         jardim_query_len: jardim.query_len ?? 0,
         ...(jardim.error_stage ? { jardim_error_stage: jardim.error_stage, jardim_error_msg: jardim.error_msg } : {}),
+        canal_lacunas_count: critico.gapsSaved,
+        canal_lacunas_flag: critico.flagOn,
+        ...(critico.error ? { canal_lacunas_error: critico.error } : {}),
         ...auditExtra,
       },
       ai: { usage: ai.usage, model: ai.model },
@@ -656,6 +667,13 @@ Agora devolva a minuta completa, com o ajuste integralmente aplicado conforme pr
   const finalUserPrompt = jardim.block ? `${jardim.block}\n\n${userPrompt}` : userPrompt
   const ai = await generateWithClaudeDetailed(ADJUST_SYSTEM_PROMPT, finalUserPrompt)
   const { text, auditExtra } = finalizeAiText(ai)
+  const critico = await maybeRunCritico({
+    texto: text,
+    chunksRetrieved: jardim.chunks,
+    retrievalScores: buildRetrievalScores(jardim.chunks),
+    demandId: demand.id,
+    organizationId: demand.organization_id,
+  })
   const versionNo = last.version_no + 1
   // aviso ao revisor (aparece na prévia, nunca na peça): o que o pedido citou e a versão não trouxe
   const missing = findMissingRequested(demand.adjustment_notes, text)
@@ -669,6 +687,9 @@ Agora devolva a minuta completa, com o ajuste integralmente aplicado conforme pr
         jardim_chunks: jardim.chunks.map(c => ({ codigo: c.codigo, numero: c.numero, score: c.score })),
         jardim_query_len: jardim.query_len ?? 0,
         ...(jardim.error_stage ? { jardim_error_stage: jardim.error_stage, jardim_error_msg: jardim.error_msg } : {}),
+        canal_lacunas_count: critico.gapsSaved,
+        canal_lacunas_flag: critico.flagOn,
+        ...(critico.error ? { canal_lacunas_error: critico.error } : {}),
         ...(missing.length ? { requested_values_missing: missing } : {}),
       },
       ai: { usage: ai.usage, model: ai.model },
