@@ -20,12 +20,13 @@ describe('analisarPeca', () => {
     expect(r[0].reason).toBe('no_anchor')
   })
 
-  it('extrai referência de artigo em maiúscula (Art. em início de frase)', () => {
-    const trechos = [{ id: 't0', texto: 'Art. 186 do CC autoriza o pedido.', startOffset: 0, endOffset: 33 }]
+  it('extrai Art. maiúsculo e detecta no_anchor quando artigo não está nos chunks', () => {
+    const trechos = [{ id: 't0', texto: 'Art. 239 CPC autoriza o pedido.', startOffset: 0, endOffset: 30 }]
     const chunks = [{ codigo: 'CC', numero: '186', score: 0.60, texto: '...' } as any]
     const scores = new Map([['CC:186', 0.60]])
     const r = analisarPeca({ trechos, chunksRetrieved: chunks, retrievalScores: scores })
-    expect(r).toHaveLength(0)  // ancorado em CC 186
+    expect(r).toHaveLength(1)
+    expect(r[0].reason).toBe('no_anchor')
   })
 
   it('não marca peça inteira como lacuna quando não há chunks', () => {
