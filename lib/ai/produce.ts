@@ -4,6 +4,7 @@ import { generateWithClaudeDetailed, TRUNCATION_NOTICE, type ClaudeUsage } from 
 import { extractSupportFilesText } from '@/lib/ai/extract-text'
 import { findMissingRequested } from '@/lib/ai/requested-values'
 import { maybeRetrieveForProduce } from '@/lib/jardim/produce-helper'
+import { maybeRetrievePrivate } from '@/lib/jardim/retrieve-private'
 import { maybeRunCritico, buildRetrievalScores } from '@/lib/canal/produce-integration'
 import type { createServiceClient } from '@/lib/supabase/server'
 
@@ -565,8 +566,12 @@ Gere a minuta completa para este documento.`
     ? `\n\nMAPA ESTRUTURADO DO PROCESSO (extraído por IA da cópia integral — use como fonte primária de fatos, números e datas):\n${formatProcessMapForPrompt(reading.map_json)}\n`
     : ''
 
-  const jardim = await maybeRetrieveForProduce([demand.objective, demand.facts, demand.strategic_notes])
-  const finalUserPrompt = jardim.block ? `${jardim.block}\n\n${userPrompt}` : userPrompt
+  const retrievalParts = [demand.objective, demand.facts, demand.strategic_notes]
+  const [jardim, privada] = await Promise.all([
+    maybeRetrieveForProduce(retrievalParts),
+    maybeRetrievePrivate(retrievalParts, demand.organization_id),
+  ])
+  const finalUserPrompt = [jardim.block, privada.block, userPrompt].filter(Boolean).join('\n\n')
   const ai = await generateWithClaudeDetailed(DRAFT_SYSTEM_PROMPT, finalUserPrompt + processMapBlock)
   const { text, auditExtra } = finalizeAiText(ai)
   const critico = await maybeRunCritico({
@@ -590,6 +595,7 @@ Gere a minuta completa para este documento.`
         jardim_query_len: jardim.query_len ?? 0,
         ...(jardim.error_stage ? { jardim_error_stage: jardim.error_stage, jardim_error_msg: jardim.error_msg } : {}),
         canal_lacunas_count: critico.gapsSaved,
+        canal_matches_count: privada.matches.length,
         canal_lacunas_flag: critico.flagOn,
         ...(critico.error ? { canal_lacunas_error: critico.error } : {}),
         ...auditExtra,
@@ -663,8 +669,12 @@ ${previousText}
 
 Agora devolva a minuta completa, com o ajuste integralmente aplicado conforme protocolo. Mantenha os ajustes anteriores já aplicados — não desfaça nenhum — e seja fiel ao briefing original para não inventar fatos além do que o briefing ou um ajuste anterior disse.`
 
-  const jardim = await maybeRetrieveForProduce([demand.objective, demand.facts, demand.strategic_notes, demand.adjustment_notes])
-  const finalUserPrompt = jardim.block ? `${jardim.block}\n\n${userPrompt}` : userPrompt
+  const retrievalParts = [demand.objective, demand.facts, demand.strategic_notes, demand.adjustment_notes]
+  const [jardim, privada] = await Promise.all([
+    maybeRetrieveForProduce(retrievalParts),
+    maybeRetrievePrivate(retrievalParts, demand.organization_id),
+  ])
+  const finalUserPrompt = [jardim.block, privada.block, userPrompt].filter(Boolean).join('\n\n')
   const ai = await generateWithClaudeDetailed(ADJUST_SYSTEM_PROMPT, finalUserPrompt)
   const { text, auditExtra } = finalizeAiText(ai)
   const critico = await maybeRunCritico({
@@ -688,6 +698,7 @@ Agora devolva a minuta completa, com o ajuste integralmente aplicado conforme pr
         jardim_query_len: jardim.query_len ?? 0,
         ...(jardim.error_stage ? { jardim_error_stage: jardim.error_stage, jardim_error_msg: jardim.error_msg } : {}),
         canal_lacunas_count: critico.gapsSaved,
+        canal_matches_count: privada.matches.length,
         canal_lacunas_flag: critico.flagOn,
         ...(critico.error ? { canal_lacunas_error: critico.error } : {}),
         ...(missing.length ? { requested_values_missing: missing } : {}),
