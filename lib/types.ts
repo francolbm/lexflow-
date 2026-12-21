@@ -434,3 +434,27 @@ export const URGENCY_REVERSE_MAP: Record<string, string> = {
   'high': 'high',
   'urgent': 'urgent',
 }
+// Canal de Lacunas (Fase 1-A)
+export type GapReason = 'low_retrieval' | 'no_anchor' | 'high_uncertainty'
+export type GapAdvogadoAction = 'pending' | 'adapted' | 'written_free' | 'ignored'
+
+export interface TrainerGap {
+  id: string
+  demand_id: string
+  organization_id: string
+  trecho_recusado: string
+  reason: GapReason
+  retrieval_scores: Record<string, number>
+  advogado_action: GapAdvogadoAction
+  gap_contribution_id: string | null
+  status: string
+  created_at: string
+  resolved_at: string | null
+}
+
+export interface GapResolveInput {
+  action: 'adapted' | 'written_free' | 'ignored'
+  input?: string
+  legal_area?: string
+  artigo_lei?: string
+}

@@ -15,6 +15,8 @@ import { FinalDownloadButton } from '@/components/demandas/FinalDownloadButton'
 import { DraftPreview } from '@/components/demandas/DraftPreview'
 import { AdjustmentBanner } from '@/components/demandas/AdjustmentBanner'
 import { adjustmentBannerVersion, buildVersions, isTxt, type DeliveryRow } from '@/lib/draft-versions'
+import { GapSidePanel } from '@/components/canal/GapSidePanel'
+import type { TrainerGap } from '@/lib/types'
 import { DownloadFileButton } from '@/components/demandas/DownloadFileButton'
 import {
   FileText, User, Calendar, ChevronLeft,
@@ -48,6 +50,15 @@ export default async function DemandaDetailPage({ params, searchParams }: { para
   const canOperate = ['admin', 'lawyer', 'assistant'].includes(membership.role as string)
   const canReview = canOperate && !!membership.is_reviewer
   const isFinalized = demand.status === 'finalized'
+
+  // Canal de Lacunas: lacunas abertas desta demanda (RLS isola por advogado)
+  const { data: gapRows } = await supabase
+    .from('trainer_gaps')
+    .select('*')
+    .eq('demand_id', params.id)
+    .eq('status', 'open')
+    .order('created_at', { ascending: true })
+  const gaps = (gapRows ?? []) as TrainerGap[]
 
   // Fetch related data
   const [
@@ -309,6 +320,7 @@ export default async function DemandaDetailPage({ params, searchParams }: { para
         <div className="mt-6 space-y-6">
           {/* Prévia do rascunho + histórico de versões (assistente e revisor veem o mesmo conteúdo) */}
           {canOperate && <DraftPreview versions={versions} />}
+          {canOperate && <GapSidePanel gaps={gaps} demandId={demand.id} />}
 
           {/* v2: painel do Assistente (supervisão) e do Revisor (revisão + Checkpoint de Assinatura) */}
           <OperatorPanel demandId={demand.id} status={demand.status as DemandStatus} canOperate={canOperate} isReviewer={canReview} />
