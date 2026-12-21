@@ -450,6 +450,10 @@ export interface TrainerGap {
   status: string
   created_at: string
   resolved_at: string | null
+  trainer_ruling?: string | null
+  legal_area?: string | null
+  artigo_lei?: string | null
+  updated_at?: string
 }
 
 export interface GapResolveInput {
