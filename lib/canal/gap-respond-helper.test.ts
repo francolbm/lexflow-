@@ -1,0 +1,26 @@
+import { describe, it, expect } from 'vitest'
+import { validateGapRespondPayload, advogadoActionLabel } from './gap-respond-helper'
+
+describe('validateGapRespondPayload', () => {
+  it('rejeita corpo inválido e tipos errados', () => {
+    expect(validateGapRespondPayload(null).ok).toBe(false)
+    expect(validateGapRespondPayload({ trainer_ruling: 5 }).ok).toBe(false)
+  })
+  it('rejeita curto (após trim) e longo', () => {
+    expect(validateGapRespondPayload({ trainer_ruling: '   curto   ' }).ok).toBe(false)
+    expect(validateGapRespondPayload({ trainer_ruling: 'a'.repeat(50_001) }).ok).toBe(false)
+  })
+  it('aceita e devolve trimado', () => {
+    const r = validateGapRespondPayload({ trainer_ruling: '  decisão fundamentada  ' })
+    expect(r).toEqual({ ok: true, value: { trainer_ruling: 'decisão fundamentada' } })
+  })
+})
+
+describe('advogadoActionLabel', () => {
+  it('mapeia ações', () => {
+    expect(advogadoActionLabel(null)).toBe('aguardando advogado')
+    expect(advogadoActionLabel('adapted')).toBe('advogado adaptou')
+    expect(advogadoActionLabel('written_free')).toBe('advogado escreveu livremente')
+    expect(advogadoActionLabel('ignored')).toBe('advogado ignorou')
+  })
+})
