@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { validateGapRespondPayload, buildTrainerResponseUpdate } from '@/lib/canal/gap-respond-helper'
+import { isLegalTrainer } from '@/lib/types'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -11,6 +12,11 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 })
+
+  const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single()
+  if (!profile || !isLegalTrainer(profile.role)) {
+    return NextResponse.json({ error: 'Sem permissão.' }, { status: 403 })
+  }
 
   const body = await request.json().catch(() => null)
   const parsed = validateGapRespondPayload(body)

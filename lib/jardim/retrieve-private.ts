@@ -57,7 +57,7 @@ export function formatPrivateForPrompt(matches: PrivateMatch[]): string {
     const tag = [m.legal_area, m.artigo_lei].filter(Boolean).join(' · ')
     return `[${m.id}${tag ? ` — ${tag}` : ''}]: ${m.input_text}`
   })
-  return `FONTES DO SEU ESCRITÓRIO (do painel de treinamento)\n\n${items.join('\n\n')}`
+  return `FONTES DO SEU ESCRITÓRIO (do painel de treinamento)\n\nUse estes trechos autorais como insumo para calibrar a tese à prática do escritório. Não cite literalmente nem transcreva como se fossem jurisprudência: preserve a ideia central e reescreva no estilo da peça.\n\n${items.join('\n\n')}`
 }
 
 export interface MaybeRetrievePrivateDeps {
