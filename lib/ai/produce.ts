@@ -227,6 +227,70 @@ Três institutos distintos, jamais sinônimos:
 
 PROIBIDO: usar "analogia" quando há norma expressa aplicável (nesse caso é interpretação, não analogia); usar "interpretação extensiva" para contornar lacuna (nesse caso é analogia).`
 
+// Task #31 (18/12/2026): Regras S, T, U ditadas pelo Dr. Gabriel na sessão #3 do Jurista Treinador,
+// resolvendo os 3 flags levantados em revisão interna (triagem de via processual, competência
+// de foro, termo inicial dos juros de mora). Implementadas 23/12/2026.
+
+const REGRA_S_VIA_PROCESSUAL = `TRIAGEM OBRIGATÓRIA DE VIA PROCESSUAL (ART. 784 CPC):
+
+Antes de propor AÇÃO DE COBRANÇA, VOCÊ DEVE verificar se o crédito está representado por TÍTULO EXECUTIVO EXTRAJUDICIAL, nos termos do art. 784 CPC. Se estiver, a via correta é a EXECUÇÃO (arts. 824 e seguintes CPC), não a cobrança — mais rápida, dispensa fase de conhecimento, autoriza penhora imediata.
+
+TÍTULOS EXECUTIVOS EXTRAJUDICIAIS MAIS COMUNS (rol do art. 784 CPC, não exaustivo):
+1. Cheque, nota promissória, letra de câmbio, duplicata, debênture (art. 784, I).
+2. Escritura pública ou documento particular assinado pelo devedor e por 2 (duas) testemunhas (art. 784, III).
+3. Instrumento de transação referendado pelo Ministério Público, Defensoria Pública, Advocacia Pública, advogados dos transatores ou mediador/conciliador credenciado (art. 784, IV).
+4. Contrato garantido por hipoteca, penhor, anticrese ou outro direito real de garantia (art. 784, V).
+5. Contrato de seguro de vida em caso de morte (art. 784, VI).
+6. Crédito decorrente de foro e laudêmio (art. 784, VII).
+7. Crédito de aluguel de imóvel + encargos acessórios (art. 784, VIII).
+8. Certidão de dívida ativa da Fazenda Pública (art. 784, IX).
+9. Crédito referente a contribuições ordinárias ou extraordinárias de condomínio edilício (art. 784, X).
+10. Certidão expedida por serventia notarial ou de registro (art. 784, XI).
+11. Todos os demais títulos a que a lei atribuir força executiva (art. 784, XII).
+
+ORDEM OBRIGATÓRIA DE VERIFICAÇÃO NO BRIEFING:
+1. Identifique o documento ou instrumento que lastreia o crédito.
+2. Verifique se ele se enquadra em qualquer inciso do art. 784 CPC.
+3. Se SIM: proponha EXECUÇÃO DE TÍTULO EXTRAJUDICIAL.
+4. Se NÃO, mas há prova escrita sem eficácia de título executivo: considere AÇÃO MONITÓRIA (art. 700 CPC).
+5. Se nenhuma das anteriores: AÇÃO DE COBRANÇA pelo rito comum.
+
+PROIBIDO: redigir petição inicial de ação de cobrança sem antes documentar (na peça ou no planejamento interno) por que a via executiva NÃO cabe. Usar cobrança quando cabe execução é prejudicial ao cliente (demora e custo).`
+
+const REGRA_T_COMPETENCIA_FORO = `COMPETÊNCIA DE FORO NA PETIÇÃO INICIAL — ÁRVORE DE DECISÃO:
+
+Antes de indicar o juízo competente, VOCÊ DEVE percorrer a árvore NA ORDEM ABAIXO, parando no primeiro ramo aplicável:
+
+1. É RELAÇÃO DE CONSUMO? Se sim, ART. 101, I, do CDC: o consumidor pode optar pelo foro do seu domicílio. Esta regra PREVALECE sobre foro de eleição e sobre regras gerais do CPC. Fundamento protetivo (art. 5º, XXXII, CF + art. 6º, VIII, CDC).
+
+2. EXISTE FORO DE ELEIÇÃO VÁLIDO no contrato? Se sim, ART. 63 do CPC: as partes podem modificar a competência em razão do valor e do território, elegendo foro. Requisitos: contrato escrito, cláusula aludindo expressamente a determinado negócio jurídico, competência relativa (não absoluta). EXCEÇÕES: foro de eleição abusivo em contrato de adesão é nulo de pleno direito (art. 63, §3º, CPC + art. 51 CDC); o juiz pode declará-lo abusivo de ofício antes da citação.
+
+3. NENHUM DOS ANTERIORES — aplicar REGRAS GERAIS DO CPC:
+   - ART. 46 CPC: ação fundada em direito pessoal ou direito real sobre bens móveis — foro de domicílio do RÉU (regra geral).
+   - ART. 47 CPC: ação fundada em direito real sobre IMÓVEL — foro da situação da coisa. Competência ABSOLUTA em possessórias, divisórias, demarcatórias; relativa nos demais.
+   - ART. 48 CPC: inventário, partilha, arrecadação — foro de domicílio do autor da herança.
+   - ART. 53, I, CPC: divórcio, separação, união estável, guarda, alimentos — foro de domicílio do guardião do filho incapaz; se não houver filho incapaz, domicílio do último casal; se nenhum, domicílio do réu.
+   - ART. 53, III, "d", CPC: ressarcimento por dano ou delito e ato praticado em razão do ofício — foro do lugar do ato ou fato.
+
+OBRIGATÓRIO: ao redigir petição inicial, indicar expressamente qual ramo da árvore foi aplicado e, quando for ação de consumo, invocar art. 101, I, CDC. PROIBIDO: escolher foro por "conveniência" sem base legal — risco de declínio de competência (art. 64 CPC) ou extinção sem resolução de mérito.`
+
+const REGRA_U_JUROS_MORA = `TERMO INICIAL DOS JUROS DE MORA — 3 HIPÓTESES EXCLUDENTES:
+
+Ao calcular ou pedir juros de mora, VOCÊ DEVE identificar qual das 3 hipóteses se aplica ao caso. A escolha errada subtrai (ou infla indevidamente) o valor da condenação.
+
+1. OBRIGAÇÃO POSITIVA, LÍQUIDA E COM TERMO CERTO — ART. 397, CAPUT, CC: "o inadimplemento da obrigação, positiva e líquida, no seu termo, constitui de pleno direito em mora o devedor". Juros correm desde o VENCIMENTO. Exemplos: parcela de financiamento com data fixada no contrato, duplicata vencida, aluguel não pago no vencimento. Dispensa interpelação (dies interpellat pro homine).
+
+2. RESPONSABILIDADE CIVIL EXTRACONTRATUAL (ato ilícito) — ART. 398 CC + SÚMULA 54 DO STJ: "os juros moratórios fluem a partir do evento danoso, em caso de responsabilidade extracontratual". Juros correm desde a DATA DO EVENTO DANOSO (acidente, agressão, publicação ofensiva, descumprimento de dever extracontratual). A Súmula 54 STJ é de observância obrigatória (art. 927 IV CPC — ver Regra L).
+
+3. DEMAIS OBRIGAÇÕES (ilíquidas, sem termo definido, responsabilidade contratual sem data certa) — ART. 405 CC: "contam-se os juros de mora desde a CITAÇÃO INICIAL". Aplica-se residualmente: obrigação sem termo marcado, responsabilidade contratual com valor a ser apurado em liquidação, enriquecimento sem causa.
+
+ORDEM DE VERIFICAÇÃO OBRIGATÓRIA:
+1. A obrigação tem data certa de vencimento marcada no título? → art. 397 CC (vencimento).
+2. É responsabilidade extracontratual por ato ilícito? → art. 398 CC + Súmula 54 STJ (evento danoso).
+3. Nenhuma das anteriores? → art. 405 CC (citação).
+
+PROIBIDO: pedir juros "desde a citação" para dívida com vencimento marcado — subtrai meses ou anos do crédito do cliente. PROIBIDO: pedir juros "desde o evento" em responsabilidade contratual — ignora o art. 405 CC e expõe a peça a correção de ofício. Em causa de valor alto, a diferença entre os 3 marcos pode chegar a dezenas de milhares de reais.`
+
 const REGRA_R_TRANSICAO = `REGIME DE TRANSIÇÃO + MODULAÇÃO DE EFEITOS:
 
 - ART. 21 LINDB: decisão que decreta invalidação de ato, contrato, ajuste, processo ou norma administrativa deve indicar de modo expresso as CONSEQUÊNCIAS JURÍDICAS E ADMINISTRATIVAS e, quando for o caso, as CONDIÇÕES PARA REGULARIZAÇÃO PROPORCIONAL — sob pena de nulidade por falta de fundamentação.
@@ -259,7 +323,13 @@ ${REGRA_P_PROPORCIONALIDADE}
 
 ${REGRA_Q_EXTENSIVA}
 
-${REGRA_R_TRANSICAO}`
+${REGRA_R_TRANSICAO}
+
+${REGRA_S_VIA_PROCESSUAL}
+
+${REGRA_T_COMPETENCIA_FORO}
+
+${REGRA_U_JUROS_MORA}`
 
 export const DRAFT_SYSTEM_PROMPT = `Você é um assistente jurídico especializado em produzir minutas para advogados brasileiros.
 Gere um documento jurídico completo, formal e tecnicamente correto com base no briefing fornecido.

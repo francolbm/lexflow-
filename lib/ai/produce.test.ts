@@ -279,6 +279,58 @@ describe('Task #29 — regressão: Regras K-R ficam depois de REGRAS COMPLEMENTA
   })
 })
 
+describe('Task #31 — Regra S (triagem de via processual, art. 784 CPC)', () => {
+  it('ambos exigem verificação prévia de título executivo extrajudicial antes de cobrança', () => {
+    for (const p of [DRAFT_SYSTEM_PROMPT, ADJUST_SYSTEM_PROMPT]) {
+      expect(p).toContain('TRIAGEM OBRIGATÓRIA DE VIA PROCESSUAL')
+      expect(p).toMatch(/art\. 784 CPC/)
+      expect(p).toMatch(/TÍTULO EXECUTIVO EXTRAJUDICIAL/)
+      expect(p).toMatch(/EXECUÇÃO DE TÍTULO EXTRAJUDICIAL/)
+      expect(p).toMatch(/AÇÃO MONITÓRIA/)
+      expect(p).toMatch(/art\. 700 CPC/)
+    }
+  })
+})
+
+describe('Task #31 — Regra T (competência de foro, árvore CDC → eleição → geral)', () => {
+  it('ambos trazem a árvore na ordem obrigatória com âncoras legais', () => {
+    for (const p of [DRAFT_SYSTEM_PROMPT, ADJUST_SYSTEM_PROMPT]) {
+      expect(p).toContain('COMPETÊNCIA DE FORO NA PETIÇÃO INICIAL')
+      expect(p).toMatch(/ART\. 101,?\s*I,?\s*(do\s*)?CDC/)
+      expect(p).toMatch(/ART\. 63 (do )?CPC/)
+      expect(p).toMatch(/ART\. 46 CPC/)
+      expect(p).toMatch(/ART\. 47 CPC/)
+      expect(p).toMatch(/ART\. 53/)
+      expect(p).toMatch(/art\. 64 CPC/)
+      expect(p).toMatch(/foro de eleição abusivo/)
+    }
+  })
+})
+
+describe('Task #31 — Regra U (termo inicial dos juros de mora, 3 hipóteses)', () => {
+  it('ambos trazem as 3 hipóteses com âncoras CC e Súmula 54 STJ', () => {
+    for (const p of [DRAFT_SYSTEM_PROMPT, ADJUST_SYSTEM_PROMPT]) {
+      expect(p).toContain('TERMO INICIAL DOS JUROS DE MORA')
+      expect(p).toMatch(/ART\. 397,?\s*CAPUT,?\s*CC/)
+      expect(p).toMatch(/ART\. 398 CC/)
+      expect(p).toMatch(/SÚMULA 54 DO STJ/)
+      expect(p).toMatch(/ART\. 405 CC/)
+      expect(p).toMatch(/evento danoso/i)
+      expect(p).toMatch(/citação inicial/i)
+    }
+  })
+})
+
+describe('Task #31 — regressão: Regras S-U ficam depois de REGRAS COMPLEMENTARES no ADJUST (não contaminam a 8-bis)', () => {
+  it('nenhum título das Regras S-U aparece no slice do item 8', () => {
+    const item8 = ADJUST_SYSTEM_PROMPT.slice(
+      ADJUST_SYSTEM_PROMPT.indexOf('8. PERCENTUAIS'), ADJUST_SYSTEM_PROMPT.indexOf('REGRAS COMPLEMENTARES'))
+    expect(item8).not.toContain('TRIAGEM OBRIGATÓRIA DE VIA PROCESSUAL')
+    expect(item8).not.toContain('COMPETÊNCIA DE FORO NA PETIÇÃO INICIAL')
+    expect(item8).not.toContain('TERMO INICIAL DOS JUROS DE MORA')
+  })
+})
+
 describe('guardAgainstAiNotes', () => {
   it('sem marcadores o texto volta idêntico ([A COMPLETAR], aviso de truncamento e português legítimo)', () => {
     const t = 'Diante de todo: o exposto.\nDO MÉTODO: perícia.\nCPF: [A COMPLETAR]\nQuanto à observação feita pelo réu.\n\n\n---\n' + TRUNCATION_NOTICE
