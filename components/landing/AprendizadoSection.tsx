@@ -7,21 +7,21 @@ export default function AprendizadoSection() {
   return (
     <section
       id="aprendizado"
-      className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8"
+      className="py-20 px-4 sm:px-6 lg:px-8"
       style={{ backgroundColor: '#0a192f' }}
     >
       <div className="max-w-3xl mx-auto text-center">
-        <h2 className="text-2xl sm:text-3xl font-bold mb-6" style={{ color: '#f4ecd8' }}>
-          {APRENDIZADO_COPY.title}
+        <h2 className="text-3xl font-bold text-white mb-6">
+          A IA fica <span style={{ color: '#d4af37' }}>mais precisa</span> a cada semana.
         </h2>
-        <p className="text-base sm:text-lg text-gray-300 leading-relaxed mb-8">
+        <p className="text-lg text-gray-400 leading-relaxed mb-8">
           {APRENDIZADO_COPY.paragraph}
         </p>
         <ul className="text-left inline-block space-y-3 mb-10">
           {APRENDIZADO_COPY.bullets.map((bullet) => (
             <li key={bullet} className="flex items-start gap-3">
-              <ArrowRight className="h-5 w-5 mt-0.5 shrink-0" style={{ color: '#d4af37' }} />
-              <span className="text-gray-300 text-sm sm:text-base">{bullet}</span>
+              <ArrowRight className="h-5 w-5 mt-1 shrink-0" style={{ color: '#d4af37' }} />
+              <span className="text-gray-400">{bullet}</span>
             </li>
           ))}
         </ul>

@@ -10,10 +10,10 @@ export default function FAQSection() {
   const toggle = (i: number) => setOpenIndex(prev => (prev === i ? null : i))
 
   return (
-    <section id="faq" className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8" style={{ backgroundColor: '#0d1f38' }}>
+    <section id="faq" className="py-20 px-4 sm:px-6 lg:px-8" style={{ backgroundColor: '#0d1f38' }}>
       <div className="max-w-3xl mx-auto">
         <div className="text-center mb-10">
-          <h2 className="text-2xl sm:text-3xl font-bold text-white mb-4">
+          <h2 className="text-3xl font-bold text-white mb-4">
             Perguntas <span style={{ color: '#d4af37' }}>frequentes</span>
           </h2>
         </div>
@@ -29,10 +29,10 @@ export default function FAQSection() {
                 <button
                   type="button"
                   onClick={() => toggle(i)}
-                  className="w-full flex items-center justify-between gap-4 text-left px-5 py-4 hover:bg-white/5 transition-colors"
+                  className="w-full flex items-center justify-between gap-4 text-left px-6 py-5 hover:bg-white/5 transition-colors"
                   aria-expanded={isOpen}
                 >
-                  <span className="text-sm sm:text-base font-semibold" style={{ color: '#f4ecd8' }}>
+                  <span className="text-base font-semibold text-white">
                     {item.question}
                   </span>
                   <ChevronDown
@@ -44,8 +44,8 @@ export default function FAQSection() {
                   />
                 </button>
                 {isOpen && (
-                  <div className="px-5 pb-5 pt-1">
-                    <p className="text-sm sm:text-base leading-relaxed" style={{ color: '#f4ecd8' }}>
+                  <div className="px-6 pb-5 pt-1">
+                    <p className="text-gray-400 leading-relaxed">
                       {item.answer}
                     </p>
                   </div>
