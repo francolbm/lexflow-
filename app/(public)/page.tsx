@@ -6,9 +6,15 @@ import { useState, useRef, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { Zap, Shield, BarChart3, ArrowRight, Menu, X, ChevronLeft, ChevronRight, Gift } from 'lucide-react'
+import { Menu, X, ChevronLeft, ChevronRight, Gift } from 'lucide-react'
 import { PLANS, PLAN_CODES, planTrialLabel, type PlanCode } from '@/lib/types'
 import { PlanFeatureList } from '@/components/planos/PlanFeatureList'
+import HeroSection from '@/components/landing/HeroSection'
+import ProofBand from '@/components/landing/ProofBand'
+import ComoFuncionaSection from '@/components/landing/ComoFuncionaSection'
+import DiferenciaisSection from '@/components/landing/DiferenciaisSection'
+import AprendizadoSection from '@/components/landing/AprendizadoSection'
+import FAQSection from '@/components/landing/FAQSection'
 
 // Nome, preço e recursos vêm de PLANS (fonte única); aqui só o texto de vitrine
 const PLAN_COPY: Record<PlanCode, { desc: string; highlighted: boolean }> = {
@@ -73,8 +79,9 @@ export default function LandingPage() {
 
             {/* Nav desktop */}
             <nav className="hidden md:flex items-center gap-8">
-              <a href="#beneficios" className="text-gray-300 hover:text-white text-sm transition-colors">Benefícios</a>
+              <a href="#diferenciais" className="text-gray-300 hover:text-white text-sm transition-colors">Diferenciais</a>
               <a href="#planos" className="text-gray-300 hover:text-white text-sm transition-colors">Planos</a>
+              <a href="mailto:contato@pennajus.com.br" className="text-gray-300 hover:text-white text-sm transition-colors">Contato</a>
               <Link href="/login">
                 <Button variant="outline" className="border-white/20 text-white hover:bg-white/10 bg-transparent text-sm">
                   Entrar
@@ -101,11 +108,11 @@ export default function LandingPage() {
           <div className="md:hidden border-t border-white/10" style={{ backgroundColor: '#0d1f38' }}>
             <div className="px-4 py-4 flex flex-col gap-1">
               <a
-                href="#beneficios"
+                href="#diferenciais"
                 className="text-gray-300 hover:text-white text-sm py-3 px-3 rounded-md hover:bg-white/5 transition-colors"
                 onClick={() => setMobileMenuOpen(false)}
               >
-                Benefícios
+                Diferenciais
               </a>
               <a
                 href="#planos"
@@ -113,6 +120,13 @@ export default function LandingPage() {
                 onClick={() => setMobileMenuOpen(false)}
               >
                 Planos
+              </a>
+              <a
+                href="mailto:contato@pennajus.com.br"
+                className="text-gray-300 hover:text-white text-sm py-3 px-3 rounded-md hover:bg-white/5 transition-colors"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                Contato
               </a>
               <div className="border-t border-white/10 mt-2 pt-3 flex flex-col gap-2">
                 <Link href="/login" onClick={() => setMobileMenuOpen(false)}>
@@ -131,102 +145,20 @@ export default function LandingPage() {
         )}
       </header>
 
-      {/* Hero Section */}
-      <section className="py-20 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-4xl mx-auto text-center">
-          {/* Logo águia em destaque */}
-          <div className="flex justify-center mb-8">
-            <Image
-              src="/logo-lockup.png"
-              alt="PennaJus"
-              width={220}
-              height={234}
-            />
-          </div>
-          <Badge className="mb-6 text-sm px-4 py-1.5" style={{ backgroundColor: '#d4af3720', color: '#d4af37', border: '1px solid #d4af3740' }}>
-            IA Jurídica de Última Geração
-          </Badge>
-          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-white mb-6 leading-tight">
-            Documentos jurídicos produzidos por{' '}
-            <span style={{ color: '#d4af37' }}>agentes de IA especializados</span>
-          </h1>
-          <p className="text-lg text-gray-400 mb-10 max-w-2xl mx-auto leading-relaxed">
-            O PennaJus utiliza agentes de IA jurídica de última geração para produzir contratos, petições,
-            pareceres e muito mais — com rastreabilidade total, revisão pelo advogado do escritório e qualidade garantida.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link href="/cadastro">
-              <Button size="lg" className="gold-btn text-base px-8 py-6 font-semibold w-full sm:w-auto">
-                Solicitar Acesso
-                <ArrowRight className="ml-2 h-5 w-5" />
-              </Button>
-            </Link>
-            <a href="#planos">
-              <Button size="lg" variant="outline" className="border-white/20 text-white hover:bg-white/10 bg-transparent text-base px-8 py-6 w-full sm:w-auto">
-                Ver Planos
-              </Button>
-            </a>
-          </div>
-          <p className="text-gray-500 text-sm mt-6">Sem fidelidade. Cancele quando quiser.</p>
-        </div>
-      </section>
+      {/* Hero */}
+      <HeroSection />
 
-      {/* Benefits Section */}
-      <section id="beneficios" className="py-20 px-4 sm:px-6 lg:px-8" style={{ backgroundColor: '#0d1f38' }}>
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center mb-14">
-            <h2 className="text-3xl font-bold text-white mb-4">
-              Por que escolher o <span style={{ color: '#d4af37' }}>PennaJus</span>?
-            </h2>
-            <p className="text-gray-400 max-w-xl mx-auto">
-              Desenvolvido especialmente para advogados que valorizam tempo, qualidade e controle.
-            </p>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <Card className="border-0 text-center" style={{ backgroundColor: '#112240' }}>
-              <CardHeader>
-                <div className="mx-auto w-14 h-14 rounded-full flex items-center justify-center mb-4" style={{ backgroundColor: '#d4af3720' }}>
-                  <Zap className="h-7 w-7" style={{ color: '#d4af37' }} />
-                </div>
-                <CardTitle className="text-white text-xl">Agilidade</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-gray-400 leading-relaxed">
-                  Envie um briefing e receba a minuta em horas. Nossos agentes de IA jurídica produzem o documento com velocidade e precisão — você revisa e aprova.
-                </p>
-              </CardContent>
-            </Card>
+      {/* Faixa de prova técnica */}
+      <ProofBand />
 
-            <Card className="border-0 text-center" style={{ backgroundColor: '#112240' }}>
-              <CardHeader>
-                <div className="mx-auto w-14 h-14 rounded-full flex items-center justify-center mb-4" style={{ backgroundColor: '#d4af3720' }}>
-                  <Shield className="h-7 w-7" style={{ color: '#d4af37' }} />
-                </div>
-                <CardTitle className="text-white text-xl">Padronização</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-gray-400 leading-relaxed">
-                  Inteligência artificial treinada em jurisprudência e legislação brasileira. Documentos com linguagem técnica precisa e formatação profissional.
-                </p>
-              </CardContent>
-            </Card>
+      {/* Como funciona */}
+      <ComoFuncionaSection />
 
-            <Card className="border-0 text-center" style={{ backgroundColor: '#112240' }}>
-              <CardHeader>
-                <div className="mx-auto w-14 h-14 rounded-full flex items-center justify-center mb-4" style={{ backgroundColor: '#d4af3720' }}>
-                  <BarChart3 className="h-7 w-7" style={{ color: '#d4af37' }} />
-                </div>
-                <CardTitle className="text-white text-xl">Controle</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-gray-400 leading-relaxed">
-                  Dashboard completo com histórico de demandas, status em tempo real, comentários e aprovação de minutas — tudo em um lugar.
-                </p>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-      </section>
+      {/* Diferenciais */}
+      <DiferenciaisSection />
+
+      {/* Aprendizado contínuo */}
+      <AprendizadoSection />
 
       {/* Plans Section */}
       <section id="planos" className="py-20 px-4 sm:px-6 lg:px-8" style={{ backgroundColor: '#0a192f' }}>
@@ -338,8 +270,20 @@ export default function LandingPage() {
               ))}
             </div>
           </div>
+
+          {/* Linha discreta para bancas grandes */}
+          <p className="text-center text-gray-400 text-sm mt-10 italic">
+            Escritório com mais de 300 demandas/mês?{' '}
+            <a href="mailto:contato@pennajus.com.br" className="not-italic hover:underline" style={{ color: '#d4af37' }}>
+              Fale com a gente
+            </a>
+            {' '}— condições sob medida.
+          </p>
         </div>
       </section>
+
+      {/* FAQ */}
+      <FAQSection />
 
       {/* Footer */}
       <footer className="border-t border-white/10 py-12 px-4 sm:px-6 lg:px-8" style={{ backgroundColor: '#060f1e' }}>
