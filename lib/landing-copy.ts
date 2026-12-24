@@ -23,15 +23,15 @@ export const HERO_COPY = {
 export const PROOF_ITEMS = [
   {
     title: '5.204 artigos de legislação brasileira indexados',
-    detail: 'CF/88, CC, CPC, CDC, CLT, ECA, LBI, Lei do Inquilinato e LINDB.',
+    detail: 'CF/88 e ADCT, CC, CPC, CDC, CLT, ECA, LBI, Lei do Inquilinato e LINDB.',
   },
   {
     title: 'Conformidade com a Portaria CNJ 374/2026',
     detail: 'Atribuição automática de fonte em cada citação.',
   },
   {
-    title: 'Infraestrutura em território nacional',
-    detail: 'Dados hospedados conforme LGPD.',
+    title: 'Criptografia e isolamento por escritório',
+    detail: 'Compatível com a LGPD, inclusive quanto à transferência internacional de dados.',
   },
 ] as const
 
@@ -58,7 +58,7 @@ export const DIFERENCIAIS_CARDS = [
   {
     title: 'Jardim Murado — base jurídica própria',
     body:
-      '5.204 artigos de legislação brasileira indexados: CF/88, Códigos Civil, de Processo Civil, de Defesa do Consumidor, do Trabalho, ECA, LBI, Lei do Inquilinato e LINDB. A IA consulta a lei antes de escrever, não depois.',
+      '5.204 artigos de legislação brasileira indexados: Constituição de 1988 e ADCT, Códigos Civil, de Processo Civil, de Defesa do Consumidor, do Trabalho, ECA, LBI, Lei do Inquilinato e LINDB. A IA consulta a lei antes de escrever, não depois.',
   },
   {
     title: 'Jurista humano no ciclo',
@@ -102,7 +102,7 @@ export const FAQ_ITEMS = [
   {
     question: 'Meus dados ficam seguros?',
     answer:
-      'Infraestrutura em território nacional, criptografia em trânsito e em repouso, isolamento por escritório. Pennajus é compatível com a LGPD; o tratamento de dados pessoais está detalhado na política de privacidade da plataforma.',
+      'Criptografia em trânsito e em repouso, isolamento por escritório, logs de auditoria. Pennajus é compatível com a LGPD, inclusive quanto à transferência internacional de dados (capítulo V da Lei 13.709/2018); o tratamento de dados pessoais está detalhado na política de privacidade da plataforma.',
   },
   {
     question: 'Posso cancelar quando quiser?',
