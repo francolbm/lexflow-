@@ -89,11 +89,20 @@ export const APRENDIZADO_COPY = {
 } as const
 
 export const COUNTDOWN_COPY = {
-  title: 'Pennajus abre em breve',
+  title: [
+    { text: 'Penna', tone: 'default' },
+    { text: 'Jus', tone: 'gold' },
+    { text: ' abre em breve', tone: 'default' },
+  ] as ReadonlyArray<HeadlineToken>,
   subtitle: 'Faltam para o lançamento do piloto',
-  finishedTitle: 'Pennajus está no ar',
+  finishedTitle: [
+    { text: 'Penna', tone: 'default' },
+    { text: 'Jus', tone: 'gold' },
+    { text: ' está no ar', tone: 'default' },
+  ] as ReadonlyArray<HeadlineToken>,
   finishedSubtitle: 'Reserve o acesso do seu escritório agora mesmo.',
   ctaLabel: 'Reservar meu acesso',
+  dismissLabel: 'Não mostrar novamente',
   labels: {
     days: 'dias',
     hours: 'horas',

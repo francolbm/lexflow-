@@ -5,8 +5,8 @@ import { X } from 'lucide-react'
 import { COUNTDOWN_COPY, PILOTO_TARGET_ISO } from '@/lib/landing-copy'
 import { computeCountdown } from '@/lib/countdown'
 
-const COOKIE_NAME = 'pennajus_countdown_seen'
-const COOKIE_DAYS = 7
+const COOKIE_NAME = 'pennajus_countdown_dismissed'
+const COOKIE_DAYS = 90
 
 function hasCookie(name: string): boolean {
   if (typeof document === 'undefined') return false
@@ -21,6 +21,7 @@ function setCookie(name: string, days: number) {
 
 export function PilotoCountdownModal() {
   const [open, setOpen] = useState(false)
+  const [dismiss, setDismiss] = useState(false)
   const [parts, setParts] = useState(() =>
     computeCountdown(new Date(), new Date(PILOTO_TARGET_ISO)),
   )
@@ -50,7 +51,7 @@ export function PilotoCountdownModal() {
   }, [open])
 
   function handleClose() {
-    setCookie(COOKIE_NAME, COOKIE_DAYS)
+    if (dismiss) setCookie(COOKIE_NAME, COOKIE_DAYS)
     setOpen(false)
   }
 
@@ -62,7 +63,8 @@ export function PilotoCountdownModal() {
 
   if (!open) return null
 
-  const { title, subtitle, finishedTitle, finishedSubtitle, ctaLabel, labels } = COUNTDOWN_COPY
+  const { title, subtitle, finishedTitle, finishedSubtitle, ctaLabel, dismissLabel, labels } =
+    COUNTDOWN_COPY
   const blocks: ReadonlyArray<readonly [keyof typeof labels, number]> = [
     ['days', parts.days],
     ['hours', parts.hours],
@@ -95,7 +97,11 @@ export function PilotoCountdownModal() {
           id="countdown-title"
           className="text-2xl md:text-3xl font-bold text-white text-center mb-2"
         >
-          {parts.finished ? finishedTitle : title}
+          {(parts.finished ? finishedTitle : title).map((tok, i) => (
+            <span key={i} style={tok.tone === 'gold' ? { color: '#d4af37' } : undefined}>
+              {tok.text}
+            </span>
+          ))}
         </h2>
         <p className="text-sm text-slate-400 text-center mb-6">
           {parts.finished ? finishedSubtitle : subtitle}
@@ -126,6 +132,16 @@ export function PilotoCountdownModal() {
         >
           {ctaLabel}
         </button>
+
+        <label className="flex items-center justify-center gap-2 mt-4 text-xs text-slate-400 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={dismiss}
+            onChange={e => setDismiss(e.target.checked)}
+            className="h-3.5 w-3.5 rounded border-slate-500 bg-transparent accent-[#d4af37] cursor-pointer"
+          />
+          {dismissLabel}
+        </label>
       </div>
     </div>
   )
