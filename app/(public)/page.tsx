@@ -15,6 +15,8 @@ import ComoFuncionaSection from '@/components/landing/ComoFuncionaSection'
 import DiferenciaisSection from '@/components/landing/DiferenciaisSection'
 import AprendizadoSection from '@/components/landing/AprendizadoSection'
 import FAQSection from '@/components/landing/FAQSection'
+import { PilotoCountdownModal } from '@/components/landing/PilotoCountdownModal'
+import { VisitCounter } from '@/components/landing/VisitCounter'
 
 // Nome, preço e recursos vêm de PLANS (fonte única); aqui só o texto de vitrine
 const PLAN_COPY: Record<PlanCode, { desc: string; highlighted: boolean }> = {
@@ -67,6 +69,9 @@ export default function LandingPage() {
 
   return (
     <div className="min-h-screen" style={{ backgroundColor: '#0a192f' }}>
+      {/* Modal countdown do piloto — abre 1s após load, 1x por visitante (cookie 7d) */}
+      <PilotoCountdownModal />
+
       {/* Header */}
       <header className="border-b border-white/10 sticky top-0 z-50" style={{ backgroundColor: '#0a192f' }}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -310,6 +315,7 @@ export default function LandingPage() {
           <div className="mt-8 pt-6 border-t border-white/5 text-center text-gray-600 text-xs">
             © {new Date().getFullYear()} PennaJus. Todos os direitos reservados.
           </div>
+          <VisitCounter />
         </div>
       </footer>
     </div>

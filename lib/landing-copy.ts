@@ -88,6 +88,23 @@ export const APRENDIZADO_COPY = {
   ctaLabel: 'Entrar agora',
 } as const
 
+export const COUNTDOWN_COPY = {
+  title: 'Pennajus abre em breve',
+  subtitle: 'Faltam para o lançamento do piloto',
+  finishedTitle: 'Pennajus está no ar',
+  finishedSubtitle: 'Reserve o acesso do seu escritório agora mesmo.',
+  ctaLabel: 'Reservar meu acesso',
+  labels: {
+    days: 'dias',
+    hours: 'horas',
+    minutes: 'minutos',
+    seconds: 'segundos',
+  },
+} as const
+
+// Alvo do piloto: 20/01/2027 às 09:00 horário de Brasília.
+export const PILOTO_TARGET_ISO = '2027-01-20T09:00:00-03:00'
+
 export const FAQ_ITEMS = [
   {
     question: 'O Pennajus substitui o advogado?',
