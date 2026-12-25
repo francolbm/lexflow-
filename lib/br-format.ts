@@ -57,6 +57,27 @@ export function maskCnpj(v: string): string {
   return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}`
 }
 
+/** Valida telefone BR: 10 dígitos (fixo) ou 11 (celular, nono dígito 9). DDD precisa começar em 1-9 e segundo dígito 1-9. */
+export function isValidPhoneBR(raw: string): boolean {
+  const d = onlyDigits(raw)
+  if (d.length !== 10 && d.length !== 11) return false
+  if (/^(\d)\1+$/.test(d)) return false
+  const ddd = Number(d.slice(0, 2))
+  if (!(ddd >= 11 && ddd <= 99 && d[1] !== '0')) return false
+  if (d.length === 11 && d[2] !== '9') return false
+  return true
+}
+
+/** Máscara progressiva de telefone BR: (11) 2345-6789 fixo ou (11) 91234-5678 celular. */
+export function maskPhoneBR(v: string): string {
+  const d = onlyDigits(v).slice(0, 11)
+  if (d.length === 0) return ''
+  if (d.length <= 2) return `(${d}`
+  if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`
+  if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`
+  return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`
+}
+
 /** Máscara progressiva: 00000-000 */
 export function maskCep(v: string): string {
   const d = onlyDigits(v).slice(0, 8)

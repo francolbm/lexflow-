@@ -6,6 +6,7 @@ describe('validateInvitePayload', () => {
     fullName: 'Joana Silva',
     email: 'joana@exemplo.com',
     cpf: '390.533.447-05', // CPF válido de teste
+    phone: '(11) 91234-5678',
     orgRole: 'lawyer' as const,
     oabNumber: '123456',
     oabUf: 'SP',
@@ -28,6 +29,16 @@ describe('validateInvitePayload', () => {
   it('rejeita CPF com formato inválido', () => {
     const payload = { ...base, cpf: '111.111.111-11' }
     expect(validateInvitePayload(payload)).toEqual({ ok: false, error: 'CPF inválido.' })
+  })
+
+  it('rejeita telefone vazio', () => {
+    const payload = { ...base, phone: '' }
+    expect(validateInvitePayload(payload)).toEqual({ ok: false, error: 'Telefone é obrigatório.' })
+  })
+
+  it('rejeita telefone inválido (DDD errado ou tamanho fora)', () => {
+    const payload = { ...base, phone: '(10) 91234-5678' }
+    expect(validateInvitePayload(payload)).toEqual({ ok: false, error: 'Telefone inválido.' })
   })
 
   it('rejeita email mal formado', () => {

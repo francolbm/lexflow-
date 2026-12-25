@@ -1,4 +1,4 @@
-import { isValidCpf, onlyDigits, UFS } from './br-format'
+import { isValidCpf, isValidPhoneBR, onlyDigits, UFS } from './br-format'
 
 export type MemberOrgRole = 'lawyer' | 'assistant' | 'admin'
 export const MEMBER_ORG_ROLES: readonly MemberOrgRole[] = ['lawyer', 'assistant', 'admin'] as const
@@ -7,6 +7,7 @@ export interface InvitePayload {
   fullName: string
   email: string
   cpf: string
+  phone: string
   orgRole: MemberOrgRole
   oabNumber?: string
   oabUf?: string
@@ -28,6 +29,12 @@ export function validateInvitePayload(p: InvitePayload): InviteValidation {
   }
   if (!isValidCpf(p.cpf)) {
     return { ok: false, error: 'CPF inválido.' }
+  }
+  if (!p.phone || !onlyDigits(p.phone)) {
+    return { ok: false, error: 'Telefone é obrigatório.' }
+  }
+  if (!isValidPhoneBR(p.phone)) {
+    return { ok: false, error: 'Telefone inválido.' }
   }
   if (!MEMBER_ORG_ROLES.includes(p.orgRole)) {
     return { ok: false, error: 'Cargo inválido.' }

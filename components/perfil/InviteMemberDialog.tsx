@@ -14,9 +14,24 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { useToast } from '@/components/ui/toast'
-import { maskCpf, UFS } from '@/lib/br-format'
+import { maskCpf, maskPhoneBR, UFS } from '@/lib/br-format'
 import { validateInvitePayload, type MemberOrgRole } from '@/lib/member-invite'
+
+const req = <span className="ml-0.5 text-red-400" aria-hidden>*</span>
+
+const ORG_ROLE_LABELS: Record<MemberOrgRole, string> = {
+  lawyer: 'Advogado',
+  assistant: 'Assistente',
+  admin: 'Administrador',
+}
 
 const outlineBtn = 'border-white/20 bg-transparent text-white hover:bg-white/10'
 
@@ -42,6 +57,7 @@ export function InviteMemberDialog({ orgId, open, onOpenChange }: Props) {
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [cpf, setCpf] = useState('')
+  const [phone, setPhone] = useState('')
   const [orgRole, setOrgRole] = useState<MemberOrgRole>('lawyer')
   const [oabNumber, setOabNumber] = useState('')
   const [oabUf, setOabUf] = useState('SP')
@@ -52,6 +68,7 @@ export function InviteMemberDialog({ orgId, open, onOpenChange }: Props) {
     setFullName('')
     setEmail('')
     setCpf('')
+    setPhone('')
     setOrgRole('lawyer')
     setOabNumber('')
     setOabUf('SP')
@@ -68,7 +85,7 @@ export function InviteMemberDialog({ orgId, open, onOpenChange }: Props) {
   }
 
   async function submit() {
-    const check = validateInvitePayload({ fullName, email, cpf, orgRole, oabNumber, oabUf })
+    const check = validateInvitePayload({ fullName, email, cpf, phone, orgRole, oabNumber, oabUf })
     if (!check.ok) {
       toast.add({ type: 'error', title: 'Dados incompletos', description: check.error })
       return
@@ -78,7 +95,7 @@ export function InviteMemberDialog({ orgId, open, onOpenChange }: Props) {
       const res = await fetch('/api/escritorio/membros/criar', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ orgId, fullName, email, cpf, orgRole, oabNumber, oabUf }),
+        body: JSON.stringify({ orgId, fullName, email, cpf, phone, orgRole, oabNumber, oabUf }),
       })
       const data: InviteResult = await res.json().catch(() => ({ success: false, error: 'Erro de rede.' }))
       if (!res.ok || !data.success) {
@@ -143,19 +160,21 @@ export function InviteMemberDialog({ orgId, open, onOpenChange }: Props) {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="sm:col-span-2">
                 <Label htmlFor="inv-name" className="text-gray-300 text-sm">
-                  Nome completo
+                  Nome completo{req}
                 </Label>
                 <Input
                   id="inv-name"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   autoComplete="name"
+                  required
+                  aria-required
                   className="bg-white/5 border-white/10 text-white"
                 />
               </div>
               <div className="sm:col-span-2">
                 <Label htmlFor="inv-email" className="text-gray-300 text-sm">
-                  E-mail
+                  E-mail{req}
                 </Label>
                 <Input
                   id="inv-email"
@@ -163,12 +182,14 @@ export function InviteMemberDialog({ orgId, open, onOpenChange }: Props) {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   autoComplete="email"
+                  required
+                  aria-required
                   className="bg-white/5 border-white/10 text-white"
                 />
               </div>
               <div>
                 <Label htmlFor="inv-cpf" className="text-gray-300 text-sm">
-                  CPF
+                  CPF{req}
                 </Label>
                 <Input
                   id="inv-cpf"
@@ -176,54 +197,84 @@ export function InviteMemberDialog({ orgId, open, onOpenChange }: Props) {
                   onChange={(e) => setCpf(maskCpf(e.target.value))}
                   inputMode="numeric"
                   autoComplete="off"
+                  required
+                  aria-required
                   className="bg-white/5 border-white/10 text-white"
                 />
               </div>
               <div>
-                <Label htmlFor="inv-role" className="text-gray-300 text-sm">
-                  Cargo
+                <Label htmlFor="inv-phone" className="text-gray-300 text-sm">
+                  Telefone{req}
                 </Label>
-                <select
-                  id="inv-role"
-                  value={orgRole}
-                  onChange={(e) => setOrgRole(e.target.value as MemberOrgRole)}
-                  className="h-10 w-full rounded-md border border-white/10 bg-white/5 px-3 text-sm text-white"
-                >
-                  <option value="lawyer">Advogado</option>
-                  <option value="assistant">Assistente</option>
-                  <option value="admin">Administrador</option>
-                </select>
+                <Input
+                  id="inv-phone"
+                  value={phone}
+                  onChange={(e) => setPhone(maskPhoneBR(e.target.value))}
+                  inputMode="tel"
+                  autoComplete="tel"
+                  placeholder="(11) 91234-5678"
+                  required
+                  aria-required
+                  className="bg-white/5 border-white/10 text-white placeholder:text-gray-500/60"
+                />
+              </div>
+              <div>
+                <Label htmlFor="inv-role" className="text-gray-300 text-sm">
+                  Cargo{req}
+                </Label>
+                <Select value={orgRole} onValueChange={(v) => setOrgRole((v ?? 'lawyer') as MemberOrgRole)}>
+                  <SelectTrigger id="inv-role" className="bg-white/5 border-white/10 text-white w-full">
+                    <SelectValue>
+                      {(v: unknown) => ORG_ROLE_LABELS[v as MemberOrgRole] ?? 'Selecione…'}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent
+                    className="border-white/15 text-white shadow-xl"
+                    style={{ backgroundColor: '#0d1f38' }}
+                    alignItemWithTrigger={false}
+                  >
+                    <SelectItem value="lawyer">Advogado</SelectItem>
+                    <SelectItem value="assistant">Assistente</SelectItem>
+                    <SelectItem value="admin">Administrador</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
               {showOabFields && (
                 <>
                   <div>
                     <Label htmlFor="inv-oab" className="text-gray-300 text-sm">
-                      OAB (número)
+                      OAB (número){req}
                     </Label>
                     <Input
                       id="inv-oab"
                       value={oabNumber}
                       onChange={(e) => setOabNumber(e.target.value)}
                       autoComplete="off"
+                      required
+                      aria-required
                       className="bg-white/5 border-white/10 text-white"
                     />
                   </div>
                   <div>
                     <Label htmlFor="inv-uf" className="text-gray-300 text-sm">
-                      UF
+                      UF{req}
                     </Label>
-                    <select
-                      id="inv-uf"
-                      value={oabUf}
-                      onChange={(e) => setOabUf(e.target.value)}
-                      className="h-10 w-full rounded-md border border-white/10 bg-white/5 px-3 text-sm text-white"
-                    >
-                      {UFS.map((uf) => (
-                        <option key={uf} value={uf}>
-                          {uf}
-                        </option>
-                      ))}
-                    </select>
+                    <Select value={oabUf} onValueChange={(v) => setOabUf(v ?? '')}>
+                      <SelectTrigger id="inv-uf" className="bg-white/5 border-white/10 text-white w-full">
+                        <SelectValue>{(v: unknown) => (v as string) || 'UF'}</SelectValue>
+                      </SelectTrigger>
+                      <SelectContent
+                        className="border-white/15 text-white shadow-xl max-h-72"
+                        style={{ backgroundColor: '#0d1f38' }}
+                        alignItemWithTrigger={false}
+                      >
+                        {UFS.map((uf) => (
+                          <SelectItem key={uf} value={uf}>
+                            {uf}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                 </>
               )}

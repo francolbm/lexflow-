@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isValidCnpj, isValidCpf, maskCnpj, maskCpf, maskCep, formatBRL, onlyDigits, UFS } from './br-format'
+import { isValidCnpj, isValidCpf, isValidPhoneBR, maskCnpj, maskCpf, maskCep, maskPhoneBR, formatBRL, onlyDigits, UFS } from './br-format'
 
 describe('isValidCnpj', () => {
   it('valida pelos dígitos verificadores, com e sem máscara', () => {
@@ -32,6 +32,28 @@ describe('isValidCpf', () => {
   })
 })
 
+describe('isValidPhoneBR', () => {
+  it('aceita celular 11 dígitos com DDD válido e nono dígito 9', () => {
+    expect(isValidPhoneBR('(11) 91234-5678')).toBe(true)
+    expect(isValidPhoneBR('11912345678')).toBe(true)
+    expect(isValidPhoneBR('(21) 99876-5432')).toBe(true)
+  })
+  it('aceita fixo 10 dígitos com DDD válido', () => {
+    expect(isValidPhoneBR('(11) 2345-6789')).toBe(true)
+    expect(isValidPhoneBR('1123456789')).toBe(true)
+  })
+  it('recusa DDD inválido, tamanho errado e sequência totalmente repetida', () => {
+    expect(isValidPhoneBR('(10) 91234-5678')).toBe(false)
+    expect(isValidPhoneBR('(00) 91234-5678')).toBe(false)
+    expect(isValidPhoneBR('123')).toBe(false)
+    expect(isValidPhoneBR('')).toBe(false)
+    expect(isValidPhoneBR('11111111111')).toBe(false)
+  })
+  it('celular de 11 dígitos exige nono dígito igual a 9', () => {
+    expect(isValidPhoneBR('11812345678')).toBe(false)
+  })
+})
+
 describe('máscaras', () => {
   it('maskCnpj é progressiva e corta no tamanho', () => {
     expect(maskCnpj('')).toBe('')
@@ -57,10 +79,19 @@ describe('máscaras', () => {
     expect(maskCep('01310000')).toBe('01310-000')
     expect(maskCep('01310-000999')).toBe('01310-000')
   })
+  it('maskPhoneBR é progressiva e distingue fixo (10) de celular (11)', () => {
+    expect(maskPhoneBR('')).toBe('')
+    expect(maskPhoneBR('11')).toBe('(11')
+    expect(maskPhoneBR('113')).toBe('(11) 3')
+    expect(maskPhoneBR('1123456789')).toBe('(11) 2345-6789')
+    expect(maskPhoneBR('11912345678')).toBe('(11) 91234-5678')
+    expect(maskPhoneBR('11912345678999')).toBe('(11) 91234-5678')
+  })
   it('é idempotente: mascarar o já mascarado não muda nada', () => {
     expect(maskCnpj(maskCnpj('11222333000181'))).toBe('11.222.333/0001-81')
     expect(maskCpf(maskCpf('12345678901'))).toBe('123.456.789-01')
     expect(maskCep(maskCep('01310000'))).toBe('01310-000')
+    expect(maskPhoneBR(maskPhoneBR('11912345678'))).toBe('(11) 91234-5678')
   })
 })
 

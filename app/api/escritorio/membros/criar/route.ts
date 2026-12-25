@@ -24,6 +24,7 @@ export async function POST(request: NextRequest) {
     const email: string = (body.email || '').trim().toLowerCase()
     const fullName: string = (body.fullName || '').trim()
     const cpfRaw: string = (body.cpf || '').trim()
+    const phoneRaw: string = (body.phone || '').trim()
     const oabNumber: string = (body.oabNumber || '').trim()
     const oabUf: string = (body.oabUf || '').trim()
     const orgRole: MemberOrgRole = body.orgRole
@@ -33,13 +34,14 @@ export async function POST(request: NextRequest) {
     }
 
     // Validação canônica compartilhada com o frontend (lib/member-invite).
-    const check = validateInvitePayload({ fullName, email, cpf: cpfRaw, orgRole, oabNumber, oabUf })
+    const check = validateInvitePayload({ fullName, email, cpf: cpfRaw, phone: phoneRaw, orgRole, oabNumber, oabUf })
     if (!check.ok) {
       return NextResponse.json({ error: check.error }, { status: 400 })
     }
 
-    // CPF armazenado sempre em dígitos puros.
+    // Armazenados sempre em dígitos puros.
     const cpf = onlyDigits(cpfRaw)
+    const phone = onlyDigits(phoneRaw)
 
     // 1) Autenticação: quem chama precisa ser gestor (admin) do escritório.
     const supabase = createClient()
@@ -108,9 +110,13 @@ export async function POST(request: NextRequest) {
       // 4) Preferência: convite por e-mail (o membro define a própria senha).
       //    Fallback automático para senha temporária se o e-mail do Supabase
       //    Auth ainda não estiver configurado.
-      const base = process.env.NEXT_PUBLIC_SITE_URL
-        || `https://${request.headers.get('host') || 'pennajus.com.br'}`
-      const redirectTo = `${base}/alterar-senha`
+      // `request.nextUrl.origin` traz scheme + host corretos tanto em prod
+      // (https://pennajus.com) quanto em dev (http://localhost:3001).
+      const base = process.env.NEXT_PUBLIC_SITE_URL || request.nextUrl.origin
+      // IMPORTANTE: Supabase Auth exige trocar o `code` por sessão via /auth/callback antes
+      // de ir pra /alterar-senha. Sem esse salto, a página de alterar senha não encontra
+      // sessão ativa e redireciona pra home. Mesmo padrão do recuperar-senha.
+      const redirectTo = `${base}/auth/callback?next=/alterar-senha`
 
       const { data: inviteData, error: inviteErr } = await serviceClient.auth.admin.inviteUserByEmail(email, {
         data: { full_name: fullName, email },
@@ -143,6 +149,7 @@ export async function POST(request: NextRequest) {
         email,
         role: PROFILE_ROLE[orgRole],
         cpf,
+        phone,
         oab_number: oabNumber,
         oab_uf: oabUf,
         // oab_verified fica false; será validado pela API da OAB depois.
