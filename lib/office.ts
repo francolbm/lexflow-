@@ -102,6 +102,7 @@ export async function loadOfficeData(userId: string): Promise<OfficeData | null>
     canEdit: access.canEdit,
     canRemoveMembers: access.canRemoveMembers,
     viewerId: userId,
+    orgId,
     org: {
       name: org.name, slug: org.slug, phone: s(org.phone), hasLogo: !!org.logo_url,
       corPrimaria: (org as { cor_primaria?: string | null }).cor_primaria ?? null,

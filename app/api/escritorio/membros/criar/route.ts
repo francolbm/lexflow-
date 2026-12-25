@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { randomBytes } from 'crypto'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { PLANS, isPlanCode, normalizeSubscriptionStatus } from '@/lib/types'
+import { validateInvitePayload, type MemberOrgRole } from '@/lib/member-invite'
+import { onlyDigits } from '@/lib/br-format'
 
 // Mapeia o papel de organização (app_role) para o papel exibido no perfil.
 const PROFILE_ROLE: Record<string, string> = {
@@ -21,20 +23,23 @@ export async function POST(request: NextRequest) {
     const orgId: string = body.orgId
     const email: string = (body.email || '').trim().toLowerCase()
     const fullName: string = (body.fullName || '').trim()
-    const cpf: string | null = body.cpf || null
-    const oabNumber: string | null = body.oabNumber || null
-    const oabUf: string | null = body.oabUf || null
-    const orgRole: string = body.orgRole // 'lawyer' | 'assistant' | 'admin'
+    const cpfRaw: string = (body.cpf || '').trim()
+    const oabNumber: string = (body.oabNumber || '').trim()
+    const oabUf: string = (body.oabUf || '').trim()
+    const orgRole: MemberOrgRole = body.orgRole
 
-    if (!orgId || !email || !fullName || !orgRole) {
-      return NextResponse.json({ error: 'Dados obrigatórios: orgId, email, nome e cargo.' }, { status: 400 })
+    if (!orgId) {
+      return NextResponse.json({ error: 'orgId é obrigatório.' }, { status: 400 })
     }
-    if (!['lawyer', 'assistant', 'admin'].includes(orgRole)) {
-      return NextResponse.json({ error: 'Cargo inválido.' }, { status: 400 })
+
+    // Validação canônica compartilhada com o frontend (lib/member-invite).
+    const check = validateInvitePayload({ fullName, email, cpf: cpfRaw, orgRole, oabNumber, oabUf })
+    if (!check.ok) {
+      return NextResponse.json({ error: check.error }, { status: 400 })
     }
-    if (orgRole === 'lawyer' && !oabNumber) {
-      return NextResponse.json({ error: 'OAB é obrigatória para cadastrar um Advogado.' }, { status: 400 })
-    }
+
+    // CPF armazenado sempre em dígitos puros.
+    const cpf = onlyDigits(cpfRaw)
 
     // 1) Autenticação: quem chama precisa ser gestor (admin) do escritório.
     const supabase = createClient()

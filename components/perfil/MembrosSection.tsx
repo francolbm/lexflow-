@@ -2,13 +2,14 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Clock, Crown, Loader2, UserPlus } from 'lucide-react'
+import { Crown, Loader2, UserPlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/toast'
 import { initialsOf } from '@/lib/avatar'
 import { MEMBER_ROLE_LABELS, type OfficeData, type OfficeMember } from '@/lib/office-shared'
+import { InviteMemberDialog } from './InviteMemberDialog'
 
 const outlineBtn = 'border-white/20 bg-transparent text-white hover:bg-white/10'
 const CONFIRM_WORD = 'REMOVER'
@@ -20,6 +21,7 @@ export function MembrosSection({ office }: { office: OfficeData }) {
   const [target, setTarget] = useState<OfficeMember | null>(null)
   const [typed, setTyped] = useState('')
   const [busy, setBusy] = useState(false)
+  const [inviteOpen, setInviteOpen] = useState(false)
 
   function ask(m: OfficeMember) {
     setTyped('')
@@ -46,14 +48,15 @@ export function MembrosSection({ office }: { office: OfficeData }) {
     <div className="space-y-4" data-office-section="membros">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-gray-400">{members.length} {members.length === 1 ? 'membro' : 'membros'} no escritório</p>
-        <div className="flex items-center gap-2" title="Em breve: requer módulo de convite por e-mail (próxima atualização)">
-          <Button type="button" variant="outline" disabled data-invite className={`${outlineBtn} disabled:opacity-60`}>
-            <UserPlus className="mr-2 h-4 w-4" />Convidar membro
-          </Button>
-          <span className="inline-flex items-center gap-1 rounded-full border border-[#d4af37]/50 bg-[#d4af37]/10 px-2 py-0.5 text-xs font-medium text-[#d4af37]">
-            <Clock className="h-3 w-3" />Em breve
-          </span>
-        </div>
+        <Button
+          type="button"
+          variant="outline"
+          data-invite
+          onClick={() => setInviteOpen(true)}
+          className={outlineBtn}
+        >
+          <UserPlus className="mr-2 h-4 w-4" />Convidar membro
+        </Button>
       </div>
 
       <ul className="divide-y divide-white/10 rounded-lg border border-white/10">
@@ -128,6 +131,8 @@ export function MembrosSection({ office }: { office: OfficeData }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <InviteMemberDialog orgId={office.orgId} open={inviteOpen} onOpenChange={setInviteOpen} />
     </div>
   )
 }
