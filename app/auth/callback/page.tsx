@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
@@ -18,7 +18,7 @@ import type { EmailOtpType } from '@supabase/supabase-js'
 //
 // Qualquer falha → /login?error=auth_callback_failed.
 
-export default function AuthCallbackPage() {
+function CallbackInner() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const [message, setMessage] = useState('Validando seu acesso…')
@@ -70,6 +70,10 @@ export default function AuthCallbackPage() {
     run()
   }, [router, searchParams])
 
+  return <LoadingScreen message={message} />
+}
+
+function LoadingScreen({ message }: { message: string }) {
   return (
     <div
       className="min-h-screen flex items-center justify-center flex-col gap-4"
@@ -78,5 +82,14 @@ export default function AuthCallbackPage() {
       <Loader2 className="h-8 w-8 animate-spin" style={{ color: '#d4af37' }} />
       <p className="text-sm text-gray-400">{message}</p>
     </div>
+  )
+}
+
+// useSearchParams() precisa de Suspense boundary pra prerender estático do Next 14.
+export default function AuthCallbackPage() {
+  return (
+    <Suspense fallback={<LoadingScreen message="Validando seu acesso…" />}>
+      <CallbackInner />
+    </Suspense>
   )
 }
