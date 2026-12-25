@@ -23,7 +23,7 @@ export const HERO_COPY = {
 export const PROOF_ITEMS = [
   {
     title: '5.204 artigos de legislação brasileira indexados',
-    detail: 'CF/88 e ADCT, CC, CPC, CDC, CLT, ECA, LBI, Lei do Inquilinato e LINDB.',
+    detail: 'CF/88 e ADCT, CC, CPC, CDC, CLT, ECA, LBI, Lei do Inquilinato e LINDB. Biblioteca de 29 mil modelos de peças em incorporação a partir do piloto.',
   },
   {
     title: 'Conformidade com a Portaria CNJ 374/2026',
@@ -50,7 +50,7 @@ export const COMO_FUNCIONA_STEPS = [
   },
   {
     title: 'Revisão do advogado',
-    body: 'Você recebe a minuta, ajusta o que for necessário e aprova. A responsabilidade profissional é sua.',
+    body: 'Você recebe a minuta, ajusta o que melhor se adapta ao seu escritório e, somente após sua aprovação, o Pennajus libera a versão final.',
   },
 ] as const
 
@@ -58,12 +58,12 @@ export const DIFERENCIAIS_CARDS = [
   {
     title: 'Jardim Murado — base jurídica própria',
     body:
-      '5.204 artigos de legislação brasileira indexados: Constituição de 1988 e ADCT, Códigos Civil, de Processo Civil, de Defesa do Consumidor, do Trabalho, ECA, LBI, Lei do Inquilinato e LINDB. A IA consulta a lei antes de escrever, não depois.',
+      '5.204 artigos de legislação brasileira indexados: Constituição de 1988 e ADCT, Códigos Civil, de Processo Civil, de Defesa do Consumidor, do Trabalho, ECA, LBI, Lei do Inquilinato e LINDB. A IA consulta a lei antes de escrever, não depois. Biblioteca de 29 mil modelos de peças a ser incorporada por área a partir do piloto, ampliando o repertório da IA.',
   },
   {
     title: 'Jurista humano no ciclo',
     body:
-      'Diferente das IAs de prateleira, o Pennajus é continuamente treinado por um jurista brasileiro que valida, refina e expande as regras que orientam a produção. É IA com dedo de advogado.',
+      'Diferente das IAs de prateleira, o Pennajus é continuamente treinado por um jurista brasileiro que valida, refina e expande as regras que orientam a produção. IA criada por advogados e pronta para a realidade da prática profissional.',
   },
   {
     title: 'Conformidade com a Portaria CNJ 374/2026',
@@ -73,14 +73,14 @@ export const DIFERENCIAIS_CARDS = [
   {
     title: 'Controle final sempre do advogado',
     body:
-      'A plataforma produz, você revisa e aprova. O Pennajus é ferramenta profissional — não substitui nem assume responsabilidade técnica. Alinhamento pleno com o Estatuto da OAB.',
+      'O Pennajus acelera a produção sem tirar o seu olhar do caminho. Cada peça passa pela sua revisão antes de sair — como manda o Estatuto da OAB e como o cliente espera do seu escritório.',
   },
 ] as const
 
 export const APRENDIZADO_COPY = {
   title: 'A IA fica mais precisa a cada semana.',
   paragraph:
-    'O Pennajus cresce com o uso. Novas áreas, novas teses e novos padrões de redação são incorporados continuamente pelo jurista curador. Os escritórios que entram na janela do piloto participam dessa evolução desde o dia um.',
+    'O Pennajus aprende e se adapta individualmente ao seu escritório. Aplicando as suas teses mais recorrentes e a sua metodologia de escrita, a peça sai pronta e com a sua cara.',
   bullets: [
     'Novas regras jurídicas são adicionadas sem recadastro, sem update de versão.',
     'Seu escritório vê o sistema ficar mais afiado em tempo real.',
