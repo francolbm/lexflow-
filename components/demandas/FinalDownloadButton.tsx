@@ -11,9 +11,16 @@ export function FinalDownloadButton({ demandId, enabled }: Props) {
   const base = 'inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold'
   if (enabled) {
     return (
-      <a href={`/api/demands/${demandId}/download-final`} className={`${base} gold-btn`} data-final-download="enabled">
-        <Download className="h-4 w-4" /> Baixar Versão Final
-      </a>
+      <div className="flex items-center gap-2">
+        <a href={`/api/demands/${demandId}/download-final/docx`} className={`${base} gold-btn`} data-final-download-docx="enabled">
+          <Download className="h-4 w-4" /> Baixar .docx (Final)
+        </a>
+        <a href={`/api/demands/${demandId}/download-final`}
+          className="inline-flex items-center gap-1.5 rounded-md border border-white/15 px-3 py-2 text-xs text-gray-200 hover:bg-white/5"
+          data-final-download="enabled">
+          <Download className="h-3.5 w-3.5" /> .txt
+        </a>
+      </div>
     )
   }
   return (

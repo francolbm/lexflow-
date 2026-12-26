@@ -47,10 +47,19 @@ export function DraftPreview({ versions, emptyHint }: Props) {
             <span className="text-gray-500 text-xs">{ORIGIN_LABELS[shown.origin]} · {fmt(shown.createdAt)}</span>
           </div>
           {shown.fileId && (
-            <a href={`/api/demandas/arquivo/${shown.fileId}`} data-download-version
-              className="inline-flex items-center gap-1.5 rounded-md border border-white/15 px-2.5 py-1 text-xs text-gray-200 hover:bg-white/5">
-              <Download className="h-3.5 w-3.5" /> {isTxt(shown.fileName) ? 'Baixar .txt' : 'Baixar arquivo'}
-            </a>
+            <div className="flex items-center gap-2">
+              {isTxt(shown.fileName) && (
+                <a href={`/api/demandas/arquivo/${shown.fileId}/docx`} data-download-docx
+                  className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold"
+                  style={{ backgroundColor: '#d4af37', color: '#060f1e' }}>
+                  <Download className="h-3.5 w-3.5" /> Baixar .docx
+                </a>
+              )}
+              <a href={`/api/demandas/arquivo/${shown.fileId}`} data-download-version
+                className="inline-flex items-center gap-1.5 rounded-md border border-white/15 px-2.5 py-1 text-xs text-gray-200 hover:bg-white/5">
+                <Download className="h-3.5 w-3.5" /> {isTxt(shown.fileName) ? 'Baixar .txt' : 'Baixar arquivo'}
+              </a>
+            </div>
           )}
         </div>
       </CardHeader>
