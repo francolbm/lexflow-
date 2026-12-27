@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Megaphone, Loader2, Archive, Eye, Plus } from 'lucide-react'
+import { Megaphone, Loader2, Archive, Eye, Plus, ChevronDown, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
@@ -29,6 +29,8 @@ const audienceLabel: Record<AudienceType, string> = {
 const fmt = (iso: string) =>
   new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
+interface Reader { user_id: string; full_name: string; email: string; read_at: string }
+
 export function NoticesAdminPanel({ initialRows }: { initialRows: NoticeRow[] }) {
   const confirm = useConfirm()
   const [rows, setRows] = useState<NoticeRow[]>(initialRows)
@@ -40,6 +42,20 @@ export function NoticesAdminPanel({ initialRows }: { initialRows: NoticeRow[] })
   const [busy, setBusy] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const [notFound, setNotFound] = useState<string[]>([])
+  const [expanded, setExpanded] = useState<string | null>(null)
+  const [readersById, setReadersById] = useState<Record<string, Reader[] | 'loading'>>({})
+
+  const toggleExpand = async (id: string) => {
+    if (expanded === id) { setExpanded(null); return }
+    setExpanded(id)
+    if (!readersById[id]) {
+      setReadersById(prev => ({ ...prev, [id]: 'loading' }))
+      const r = await fetch(`/api/admin/notices/${id}/reads`)
+      if (!r.ok) { setReadersById(prev => ({ ...prev, [id]: [] })); return }
+      const { reads } = await r.json() as { reads: Reader[] }
+      setReadersById(prev => ({ ...prev, [id]: reads }))
+    }
+  }
 
   const parseTargets = () => targetsText.split(/[\n,;]+/).map(s => s.trim()).filter(Boolean)
 
@@ -161,29 +177,58 @@ export function NoticesAdminPanel({ initialRows }: { initialRows: NoticeRow[] })
             <Megaphone className='h-10 w-10 text-gray-700 mx-auto mb-3' />
             <p className='text-sm text-gray-500'>Nenhum aviso publicado ainda.</p>
           </div>
-        ) : rows.map(r => (
-          <div key={r.id} className='rounded-md border border-white/10 bg-[#060f1e] p-4'>
-            <div className='flex items-start justify-between gap-3'>
-              <div className='flex-1 min-w-0'>
-                <div className='flex items-center gap-2 mb-1 flex-wrap'>
-                  <h3 className='text-sm font-semibold text-white'>{r.title}</h3>
-                  {r.active
-                    ? <Badge className='bg-green-500/20 text-green-300 text-xs border-0'>Ativo</Badge>
-                    : <Badge className='bg-gray-500/20 text-gray-400 text-xs border-0'>Arquivado</Badge>}
-                  <Badge className='bg-blue-500/20 text-blue-300 text-xs border-0'>{audienceLabel[r.audience_type]}{r.targets_count > 0 ? ` (${r.targets_count})` : ''}</Badge>
+        ) : rows.map(r => {
+          const isOpen = expanded === r.id
+          const readers = readersById[r.id]
+          return (
+            <div key={r.id} className='rounded-md border border-white/10 bg-[#060f1e]'>
+              <div className='p-4'>
+                <div className='flex items-start justify-between gap-3'>
+                  <button type='button' onClick={() => toggleExpand(r.id)} className='flex-1 min-w-0 text-left'>
+                    <div className='flex items-center gap-2 mb-1 flex-wrap'>
+                      {isOpen ? <ChevronDown className='h-4 w-4 text-gray-500' /> : <ChevronRight className='h-4 w-4 text-gray-500' />}
+                      <h3 className='text-sm font-semibold text-white'>{r.title}</h3>
+                      {r.active
+                        ? <Badge className='bg-green-500/20 text-green-300 text-xs border-0'>Ativo</Badge>
+                        : <Badge className='bg-gray-500/20 text-gray-400 text-xs border-0'>Arquivado</Badge>}
+                      <Badge className='bg-blue-500/20 text-blue-300 text-xs border-0'>{audienceLabel[r.audience_type]}{r.targets_count > 0 ? ` (${r.targets_count})` : ''}</Badge>
+                    </div>
+                    <p className='text-xs text-gray-400 whitespace-pre-wrap line-clamp-3 pl-6'>{r.body}</p>
+                    <p className='text-xs text-gray-600 mt-2 flex items-center gap-3 pl-6'>
+                      <span>Criado em {fmt(r.created_at)}</span>
+                      <span className='flex items-center gap-1 hover:text-yellow-300'><Eye className='h-3 w-3' /> {r.reads_count} leitura{r.reads_count !== 1 ? 's' : ''}{r.reads_count > 0 && !isOpen ? ' (clique p/ ver)' : ''}</span>
+                    </p>
+                  </button>
+                  <Button variant='outline' size='sm' className={`bg-transparent text-xs shrink-0 ${r.active ? 'border-red-500/40 text-red-300 hover:bg-red-500/10' : 'border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10'}`} onClick={() => archive(r)}>
+                    <Archive className='h-3.5 w-3.5 mr-1' /> {r.active ? 'Arquivar' : 'Reativar'}
+                  </Button>
                 </div>
-                <p className='text-xs text-gray-400 whitespace-pre-wrap line-clamp-3'>{r.body}</p>
-                <p className='text-xs text-gray-600 mt-2 flex items-center gap-3'>
-                  <span>Criado em {fmt(r.created_at)}</span>
-                  <span className='flex items-center gap-1'><Eye className='h-3 w-3' /> {r.reads_count} leitura{r.reads_count !== 1 ? 's' : ''}</span>
-                </p>
               </div>
-              <Button variant='outline' size='sm' className={`bg-transparent text-xs ${r.active ? 'border-red-500/40 text-red-300 hover:bg-red-500/10' : 'border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10'}`} onClick={() => archive(r)}>
-                <Archive className='h-3.5 w-3.5 mr-1' /> {r.active ? 'Arquivar' : 'Reativar'}
-              </Button>
+              {isOpen && (
+                <div className='border-t border-white/10 bg-[#0a1a30] p-4'>
+                  <p className='text-xs font-semibold text-gray-300 mb-2'>Quem marcou como lido</p>
+                  {readers === 'loading' ? (
+                    <div className='flex items-center gap-2 text-sm text-gray-500'><Loader2 className='h-3.5 w-3.5 animate-spin' /> Carregando...</div>
+                  ) : !readers || readers.length === 0 ? (
+                    <p className='text-sm text-gray-500 italic'>Ninguém marcou como lido ainda.</p>
+                  ) : (
+                    <div className='space-y-1'>
+                      {readers.map(rd => (
+                        <div key={rd.user_id} className='flex items-center justify-between text-xs rounded px-2 py-1.5 hover:bg-white/5'>
+                          <div className='min-w-0'>
+                            <p className='text-gray-200 font-medium truncate'>{rd.full_name}</p>
+                            <p className='text-gray-500 truncate'>{rd.email}</p>
+                          </div>
+                          <span className='text-gray-500 shrink-0 ml-3'>{fmt(rd.read_at)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
-          </div>
-        ))}
+          )
+        })}
       </div>
     </div>
   )
