@@ -2,6 +2,7 @@ import { Sidebar } from './Sidebar'
 import { UserAvatarProvider } from './UserAvatarContext'
 import { NavFlagsProvider } from './NavFlagsContext'
 import { ConfirmProvider } from '@/components/ui/ConfirmDialog'
+import { NoticesGate } from '@/components/notices/NoticesGate'
 import type { Profile } from '@/lib/types'
 
 // Moldura da área do cliente (advogado): sidebar fixa no desktop; no mobile cada
@@ -28,6 +29,7 @@ export function AdvogadoShell({ profile, avatarUrl, showFiliais = false, showMin
           </main>
         </div>
       </div>
+      <NoticesGate />
       </ConfirmProvider>
       </NavFlagsProvider>
     </UserAvatarProvider>

@@ -2,6 +2,7 @@ import { AdminSidebar } from './AdminSidebar'
 import { AdminMobileNav } from './AdminMobileNav'
 import { UserAvatarProvider } from './UserAvatarContext'
 import { ConfirmProvider } from '@/components/ui/ConfirmDialog'
+import { NoticesGate } from '@/components/notices/NoticesGate'
 import type { Profile } from '@/lib/types'
 
 // Moldura do painel da equipe PennaJus: sidebar fixa no desktop, barra com gaveta no mobile.
@@ -27,6 +28,7 @@ export function AdminShell({ profile, avatarUrl, children }: {
           </main>
         </div>
       </div>
+      <NoticesGate />
       </ConfirmProvider>
     </UserAvatarProvider>
   )
