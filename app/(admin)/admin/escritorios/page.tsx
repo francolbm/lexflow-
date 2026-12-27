@@ -156,7 +156,7 @@ export default async function EscritoriosPage() {
                     <span className="text-xs text-gray-600">
                       Cadastrado em {new Date(org.created_at).toLocaleDateString('pt-BR')}
                     </span>
-                    <Link href={`/admin/escritorios/${org.id}/membros`}>
+                    <Link href={`/admin/escritorios/${org.id}`}>
                       <Button variant="outline" size="sm" className="border-white/20 text-gray-400 hover:text-white text-xs">
                         <Settings className="h-3 w-3 mr-1" />
                         Gerenciar

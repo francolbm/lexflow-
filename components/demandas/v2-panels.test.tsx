@@ -19,7 +19,7 @@ describe('download final (Camada 3 do cerco)', () => {
   })
   it('depois da assinatura: link para a rota protegida', () => {
     const h = renderToStaticMarkup(<FinalDownloadButton demandId="d1" enabled />)
-    expect(h).toContain('href="/api/demands/d1/download-final"'); expect(h).toContain('Baixar Versão Final')
+    expect(h).toContain('href="/api/demands/d1/download-final"'); expect(h).toContain('Baixar .docx (Final)')
   })
 })
 
