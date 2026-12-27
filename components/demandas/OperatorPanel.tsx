@@ -74,17 +74,17 @@ export function OperatorPanel({ demandId, status, canOperate, isReviewer = false
     body = (
       <>
         <p className="text-gray-400 text-sm">Leia o rascunho, ajuste o que for preciso e encaminhe ao Advogado Revisor.</p>
-        <Button disabled variant="outline" className="w-full border-white/10 text-gray-500" title="Chega com o Agente Auditor">
+        <Button disabled variant="outline" className="w-full bg-transparent border-white/10 text-gray-400" title="Chega com o Agente Auditor">
           <ShieldAlert className="h-4 w-4 mr-2" /> Resolver alertas do Auditor (em breve)
         </Button>
         <input ref={fileRef} type="file" accept=".pdf,.doc,.docx,.txt" className="hidden"
           onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f) }} />
-        <Button onClick={() => fileRef.current?.click()} disabled={disabled} variant="outline" className="w-full border-white/20 text-gray-200 hover:bg-white/5">
+        <Button onClick={() => fileRef.current?.click()} disabled={disabled} variant="outline" className="w-full bg-transparent border-white/25 text-white hover:bg-white/10 hover:text-white">
           {busy === 'upload' ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Upload className="h-4 w-4 mr-2" />}
           Ajustar rascunho (enviar versão editada)
         </Button>
         <Button onClick={() => setConfirmingRedo(true)} disabled={disabled} variant="outline" data-redo-button
-          className="w-full border-yellow-500/40 text-yellow-300 hover:bg-yellow-500/10">
+          className="w-full bg-transparent border-yellow-500/60 text-yellow-300 hover:bg-yellow-500/15 hover:text-yellow-200">
           {generating ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <RotateCcw className="h-4 w-4 mr-2" />}
           Refazer do zero
         </Button>

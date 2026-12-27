@@ -3,6 +3,8 @@
 import { generateWithClaudeDetailed, TRUNCATION_NOTICE, type ClaudeUsage } from '@/lib/ai/claude'
 import { extractSupportFilesText } from '@/lib/ai/extract-text'
 import { findMissingRequested } from '@/lib/ai/requested-values'
+import { autofillClosingBlock } from '@/lib/ai/autofill-closing'
+import { loadClosingDataFromDemand } from '@/lib/ai/closing-data'
 import { maybeRetrieveForProduce } from '@/lib/jardim/produce-helper'
 import { maybeRetrievePrivate } from '@/lib/jardim/retrieve-private'
 import { maybeRunCritico, buildRetrievalScores } from '@/lib/canal/produce-integration'
@@ -643,7 +645,9 @@ Gere a minuta completa para este documento.`
   ])
   const finalUserPrompt = [jardim.block, privada.block, userPrompt].filter(Boolean).join('\n\n')
   const ai = await generateWithClaudeDetailed(DRAFT_SYSTEM_PROMPT, finalUserPrompt + processMapBlock)
-  const { text, auditExtra } = finalizeAiText(ai)
+  const { text: rawText, auditExtra } = finalizeAiText(ai)
+  const closingData = await loadClosingDataFromDemand(db, demand)
+  const text = autofillClosingBlock(rawText, closingData)
   const critico = await maybeRunCritico({
     texto: text,
     chunksRetrieved: jardim.chunks,
@@ -746,7 +750,9 @@ Agora devolva a minuta completa, com o ajuste integralmente aplicado conforme pr
   ])
   const finalUserPrompt = [jardim.block, privada.block, userPrompt].filter(Boolean).join('\n\n')
   const ai = await generateWithClaudeDetailed(ADJUST_SYSTEM_PROMPT, finalUserPrompt)
-  const { text, auditExtra } = finalizeAiText(ai)
+  const { text: rawText, auditExtra } = finalizeAiText(ai)
+  const closingData = await loadClosingDataFromDemand(db, demand)
+  const text = autofillClosingBlock(rawText, closingData)
   const critico = await maybeRunCritico({
     texto: text,
     chunksRetrieved: jardim.chunks,

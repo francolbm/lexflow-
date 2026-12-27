@@ -234,13 +234,13 @@ export default async function DemandasPage({
             ) : (
               <>
                 {/* Table header - desktop */}
-                <div className="hidden md:grid grid-cols-[auto_1fr_auto_auto_auto_auto_auto] gap-4 px-6 py-3 border-b border-white/10">
+                <div className="hidden md:grid grid-cols-[90px_1fr_70px_120px_90px_110px_170px] gap-4 px-6 py-3 border-b border-white/10">
                   <div className="text-gray-500 text-xs font-medium uppercase tracking-wide">ID</div>
                   <div className="text-gray-500 text-xs font-medium uppercase tracking-wide">Título</div>
                   <div className="text-gray-500 text-xs font-medium uppercase tracking-wide text-center">Anexos</div>
-                  <div className="text-gray-500 text-xs font-medium uppercase tracking-wide">Tipo</div>
-                  <div className="text-gray-500 text-xs font-medium uppercase tracking-wide">Urgência</div>
-                  <div className="text-gray-500 text-xs font-medium uppercase tracking-wide">Prazo</div>
+                  <div className="text-gray-500 text-xs font-medium uppercase tracking-wide text-center">Tipo</div>
+                  <div className="text-gray-500 text-xs font-medium uppercase tracking-wide text-center">Urgência</div>
+                  <div className="text-gray-500 text-xs font-medium uppercase tracking-wide text-center">Prazo</div>
                   <div className="text-gray-500 text-xs font-medium uppercase tracking-wide text-center">Ações</div>
                 </div>
 
@@ -248,7 +248,7 @@ export default async function DemandasPage({
                 {demands.map((demand, idx) => (
                   <div
                     key={demand.id}
-                    className="flex md:grid md:grid-cols-[auto_1fr_auto_auto_auto_auto_auto] gap-2 md:gap-4 items-start md:items-center px-4 md:px-6 py-4 hover:bg-white/5 transition-colors group"
+                    className="flex md:grid md:grid-cols-[90px_1fr_70px_120px_90px_110px_170px] gap-2 md:gap-4 items-start md:items-center px-4 md:px-6 py-4 hover:bg-white/5 transition-colors group"
                     style={{ borderTop: idx > 0 ? '1px solid rgba(255,255,255,0.05)' : 'none' }}
                   >
                     <div className="text-gray-500 text-xs font-mono hidden md:block">
@@ -281,15 +281,15 @@ export default async function DemandasPage({
                       <Paperclip className="h-4 w-4 text-gray-500" />
                       <span className="text-gray-400 text-sm">{demand.file_count}</span>
                     </div>
-                    <div className="text-gray-400 text-sm hidden md:block truncate max-w-[150px]">
+                    <div className="text-gray-400 text-sm hidden md:block truncate text-center">
                       {demand.demand_type}
                     </div>
-                    <div className="hidden md:block">
+                    <div className="hidden md:flex justify-center">
                       <Badge variant="outline" className={`text-xs border-0 ${urgencyColors[demand.urgency] || 'bg-gray-500/20 text-gray-400'}`}>
                         {urgencyLabels[demand.urgency] || demand.urgency}
                       </Badge>
                     </div>
-                    <div className="hidden md:flex items-center gap-1.5 text-gray-400 text-sm">
+                    <div className="hidden md:flex items-center gap-1.5 text-gray-400 text-sm justify-center">
                       <Clock className="h-3.5 w-3.5 text-gray-600" />
                       {formatDate(demand.due_at)}
                     </div>
