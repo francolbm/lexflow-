@@ -5,7 +5,7 @@ import { SUPPORT_COOKIE, verifySupportToken } from '@/lib/support-mode'
 import { StatusBadge } from '@/components/demandas/StatusBadge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { DemandStatus, STATUS_LABELS, canAccessAdminPanel, isLegalTrainer } from '@/lib/types'
+import { DemandStatus, STATUS_LABELS, canAccessAdminPanel, demandTypeLabel, isLegalTrainer } from '@/lib/types'
 import { TrainerFeedbackPanel } from '@/components/trainer/TrainerFeedbackPanel'
 import { AdminDemandActions } from '@/components/demandas/AdminDemandActions'
 import Link from 'next/link'
@@ -111,7 +111,7 @@ export default async function AdminDemandDetailPage({ params }: { params: { id: 
               <div className="flex flex-wrap gap-4 mt-3 text-sm text-gray-400">
                 <span className="flex items-center gap-1.5">
                   <FileText className="h-4 w-4 text-gray-600" />
-                  {demand.demand_type}
+                  {demandTypeLabel(demand.demand_type)}
                 </span>
                 <span className="flex items-center gap-1.5">
                   <User className="h-4 w-4 text-gray-600" />

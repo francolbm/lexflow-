@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { DemandStatusBadge } from '@/components/demandas/DemandStatusBadge'
-import { DemandStatus, canAccessAdminPanel } from '@/lib/types'
+import { DemandStatus, canAccessAdminPanel, demandTypeLabel } from '@/lib/types'
 import { Clock, Users, CheckSquare, AlertTriangle, ChevronRight, Filter, Trash2 } from 'lucide-react'
 
 export default async function AdminPage({
@@ -171,14 +171,14 @@ export default async function AdminPage({
                       </p>
                       <div className="md:hidden flex items-center gap-2 mt-1">
                         <DemandStatusBadge status={demand.status as DemandStatus} hasDeletionRequest={demand.status === "deletion_requested"} />
-                        <span className="text-gray-600 text-xs">{demand.demand_type}</span>
+                        <span className="text-gray-600 text-xs">{demandTypeLabel(demand.demand_type)}</span>
                       </div>
                     </div>
                     <div className="hidden md:block text-gray-400 text-sm truncate max-w-[130px]">
                       {createdProfile?.full_name || '—'}
                     </div>
                     <div className="hidden md:block text-gray-400 text-sm truncate max-w-[120px]">
-                      {demand.demand_type}
+                      {demandTypeLabel(demand.demand_type)}
                     </div>
                     <div className="hidden md:block">
                       <Badge variant="outline" className={`text-xs border-0 ${urgencyColors[demand.urgency] || ''}`}>

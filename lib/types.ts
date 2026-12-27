@@ -420,6 +420,17 @@ export const DEMAND_TYPE_MAP: Record<string, string> = {
   'Outro': 'other',
 }
 
+// Inverso de DEMAND_TYPE_MAP: slug do banco (inglês) -> rótulo exibido (pt-BR).
+export const DEMAND_TYPE_LABEL: Record<string, string> = Object.fromEntries(
+  Object.entries(DEMAND_TYPE_MAP).map(([label, slug]) => [slug, label]),
+)
+
+// Rótulo de exibição de demand_type; cai no próprio valor quando o slug é desconhecido.
+export function demandTypeLabel(slug: string | null | undefined): string {
+  if (!slug) return ''
+  return DEMAND_TYPE_LABEL[slug] ?? slug
+}
+
 export const URGENCY_MAP: Record<string, string> = {
   'low': 'low',
   'medium': 'medium',

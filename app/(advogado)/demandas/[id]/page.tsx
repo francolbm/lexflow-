@@ -6,7 +6,7 @@ import { StatusBadge } from '@/components/demandas/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { DemandStatus, STATUS_LABELS } from '@/lib/types'
+import { DemandStatus, STATUS_LABELS, demandTypeLabel } from '@/lib/types'
 import { TIMELINE, timelineIndex } from '@/lib/demand-flow'
 import { CommentSection } from '@/components/demandas/CommentSection'
 import { OperatorPanel } from '@/components/demandas/OperatorPanel'
@@ -164,7 +164,7 @@ export default async function DemandaDetailPage({ params, searchParams }: { para
                 <div className="flex flex-wrap gap-4 mt-3 text-sm text-gray-400">
                   <span className="flex items-center gap-1.5">
                     <FileText className="h-4 w-4 text-gray-600" />
-                    {demand.demand_type}
+                    {demandTypeLabel(demand.demand_type)}
                   </span>
                   <span className="flex items-center gap-1.5">
                     <User className="h-4 w-4 text-gray-600" />

@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { StatusBadge } from '@/components/demandas/StatusBadge'
 import { Header } from '@/components/layout/Header'
-import { DemandStatus } from '@/lib/types'
+import { DemandStatus, demandTypeLabel } from '@/lib/types'
 import { PlusCircle, FileText, Clock, CheckCircle2, AlertCircle, Activity, ChevronRight } from 'lucide-react'
 
 export default async function DashboardPage() {
@@ -207,7 +207,7 @@ export default async function DashboardPage() {
                       <p className="text-white text-sm font-medium truncate group-hover:text-yellow-300 transition-colors">
                         {demand.title}
                       </p>
-                      <p className="text-gray-500 text-xs mt-0.5">{demand.demand_type}</p>
+                      <p className="text-gray-500 text-xs mt-0.5">{demandTypeLabel(demand.demand_type)}</p>
                     </div>
                     <div className="flex items-center gap-3 flex-shrink-0">
                       <StatusBadge status={demand.status} />

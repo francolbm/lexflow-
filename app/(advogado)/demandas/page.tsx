@@ -6,7 +6,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { DemandStatusBadge } from '@/components/demandas/DemandStatusBadge'
 import { Header } from '@/components/layout/Header'
-import { DemandStatus } from '@/lib/types'
+import { DemandStatus, demandTypeLabel } from '@/lib/types'
 import { PlusCircle, FileText, Clock, ChevronRight, Paperclip, Trash2 } from 'lucide-react'
 import { DeleteRequestButton } from '@/components/demandas/DeleteRequestButton'
 
@@ -270,7 +270,7 @@ export default async function DemandasPage({
                       )}
                       <div className="flex items-center gap-2 mt-1 md:hidden">
                         <DemandStatusBadge status={demand.status} hasDeletionRequest={demand.has_deletion_request} />
-                        <span className="text-gray-600 text-xs">{demand.demand_type}</span>
+                        <span className="text-gray-600 text-xs">{demandTypeLabel(demand.demand_type)}</span>
                         <span className="text-gray-500 text-xs flex items-center gap-1">
                           <Paperclip className="h-3 w-3" />
                           {demand.file_count}
@@ -282,7 +282,7 @@ export default async function DemandasPage({
                       <span className="text-gray-400 text-sm">{demand.file_count}</span>
                     </div>
                     <div className="text-gray-400 text-sm hidden md:block truncate text-center">
-                      {demand.demand_type}
+                      {demandTypeLabel(demand.demand_type)}
                     </div>
                     <div className="hidden md:flex justify-center">
                       <Badge variant="outline" className={`text-xs border-0 ${urgencyColors[demand.urgency] || 'bg-gray-500/20 text-gray-400'}`}>

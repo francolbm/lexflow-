@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { Card, CardContent } from '@/components/ui/card'
 import { DemandStatusBadge } from '@/components/demandas/DemandStatusBadge'
 import { Users, Building2, FileText, TrendingUp, CheckCircle, Clock, AlertTriangle } from 'lucide-react'
+import { demandTypeLabel } from '@/lib/types'
 
 export default async function MetricasPage() {
   const supabase = createClient()
@@ -166,7 +167,7 @@ export default async function MetricasPage() {
                 <div key={d.id} className="flex items-center justify-between p-3 rounded-lg" style={{ backgroundColor: '#060f1e' }}>
                   <div>
                     <p className="text-white text-sm font-medium">{d.title}</p>
-                    <p className="text-gray-500 text-xs mt-0.5">{(d.profiles as any)?.full_name || '—'} · {d.demand_type}</p>
+                    <p className="text-gray-500 text-xs mt-0.5">{(d.profiles as any)?.full_name || '—'} · {demandTypeLabel(d.demand_type)}</p>
                   </div>
                   <DemandStatusBadge status={d.status} />
                 </div>
