@@ -6,6 +6,7 @@ import {
   DIFERENCIAIS_CARDS,
   APRENDIZADO_COPY,
   FAQ_ITEMS,
+  CARA_DO_PRODUTO_COPY,
 } from './landing-copy'
 
 describe('landing copy', () => {
@@ -51,8 +52,24 @@ describe('landing copy', () => {
       DIFERENCIAIS_CARDS.map(c => c.body).join(' '),
       APRENDIZADO_COPY.paragraph,
       FAQ_ITEMS.map(f => f.answer).join(' '),
+      CARA_DO_PRODUTO_COPY.step1.body,
+      CARA_DO_PRODUTO_COPY.step2.body,
+      CARA_DO_PRODUTO_COPY.step3.body,
     ].join(' ')
     expect(all).not.toContain('Gabriel')
+  })
+
+  it('CARA_DO_PRODUTO_COPY tem exatamente 3 passos com headline e body', () => {
+    const steps = [CARA_DO_PRODUTO_COPY.step1, CARA_DO_PRODUTO_COPY.step2, CARA_DO_PRODUTO_COPY.step3]
+    expect(steps).toHaveLength(3)
+    for (const s of steps) {
+      expect(s.headline.length).toBeGreaterThan(5)
+      expect(s.body.length).toBeGreaterThan(20)
+    }
+  })
+
+  it('CARA_DO_PRODUTO_COPY passo 3 cita CNJ 374/2026 no selo', () => {
+    expect(CARA_DO_PRODUTO_COPY.step3.mock.selo).toContain('374/2026')
   })
 
   it('não usa linguagem de Canal de Lacunas (fase 1-A está com flag OFF)', () => {

@@ -12,6 +12,7 @@ import { PlanFeatureList } from '@/components/planos/PlanFeatureList'
 import HeroSection from '@/components/landing/HeroSection'
 import ProofBand from '@/components/landing/ProofBand'
 import ComoFuncionaSection from '@/components/landing/ComoFuncionaSection'
+import CaraDoProdutoSection from '@/components/landing/CaraDoProdutoSection'
 import DiferenciaisSection from '@/components/landing/DiferenciaisSection'
 import AprendizadoSection from '@/components/landing/AprendizadoSection'
 import FAQSection from '@/components/landing/FAQSection'
@@ -158,6 +159,9 @@ export default function LandingPage() {
 
       {/* Como funciona */}
       <ComoFuncionaSection />
+
+      {/* A cara do produto */}
+      <CaraDoProdutoSection />
 
       {/* Diferenciais */}
       <DiferenciaisSection />

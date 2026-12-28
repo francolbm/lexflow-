@@ -77,6 +77,55 @@ export const DIFERENCIAIS_CARDS = [
   },
 ] as const
 
+export const CARA_DO_PRODUTO_COPY = {
+  sectionTitle: [
+    { text: 'Simples pra começar. ', tone: 'default' },
+    { text: 'Poderoso no resultado.', tone: 'gold' },
+  ] as ReadonlyArray<HeadlineToken>,
+  sectionSubcopy:
+    'Você descreve o caso em linguagem natural. A plataforma pesquisa, redige e audita. A peça chega pronta pra sua revisão, com citações e fontes verificadas.',
+  step1: {
+    label: '1. Você escreve',
+    headline: 'Um briefing enxuto, do seu jeito.',
+    body: 'Sem formulário gigante. Descreve o caso, anexa documentos de apoio e envia. O resto é com o Pennajus.',
+    mock: {
+      title: 'Ação de cobrança — Energisa Sergipe',
+      area: 'Consumidor',
+      tipo: 'Petição Inicial',
+      urgencia: 'Alta',
+      descricao: 'Cliente teve fatura de energia inflacionada em 340% no mês de outubro, mesmo sem alteração de consumo. Negativação indevida após recusa de pagamento. Buscamos declaratória de inexistência de débito, restituição em dobro e indenização por danos morais.',
+      ctaLabel: 'Enviar pra produção',
+    },
+  },
+  step2: {
+    label: '2. Agentes trabalham',
+    headline: 'Pesquisa, redação e auditoria em paralelo.',
+    body: 'Pesquisador consulta o Jardim Murado. Redator monta a peça. Auditor valida cada citação legal. Você acompanha em tempo real.',
+    mock: {
+      status: 'Em produção IA',
+      progresso: 73,
+      agentes: [
+        { label: 'Pesquisador consultou CDC, CPC e jurisprudência STJ', done: true },
+        { label: 'Redator montou 4 seções + pedidos', done: true },
+        { label: 'Auditor verificando 3 citações…', done: false },
+      ],
+      rodape: 'Jardim Murado consultado · 12 artigos citados',
+    },
+  },
+  step3: {
+    label: '3. Peça pronta',
+    headline: 'Formatada, fundamentada, auditada.',
+    body: 'A minuta chega com citações atribuídas, pronta pro seu olhar final. Baixa em .docx com o visual do escritório ou segue direto pro cliente.',
+    mock: {
+      tituloDocumento: 'PETIÇÃO INICIAL',
+      trechoCorpo:
+        '...nos termos do art. 42, parágrafo único, do Código de Defesa do Consumidor, cumulado com o entendimento consolidado do Superior Tribunal de Justiça...',
+      selo: 'Fonte verificada · CNJ 374/2026',
+      botoes: ['Baixar .docx', 'Revisar', 'Enviar ao cliente'] as ReadonlyArray<string>,
+    },
+  },
+} as const
+
 export const APRENDIZADO_COPY = {
   title: 'A IA fica mais precisa a cada semana.',
   paragraph:
