@@ -11,8 +11,19 @@ export default function HeroSection() {
   return (
     <section className="py-20 px-4 sm:px-6 lg:px-8" style={{ backgroundColor: '#0a192f' }}>
       <div className="max-w-4xl mx-auto text-center">
-        <div className="flex justify-center mb-8">
-          <Image src="/logo-lockup.png" alt="PennaJus" width={220} height={234} priority />
+        <div className="flex flex-col items-center gap-0 mb-8">
+          <Image src="/logo-eagle.png" alt="" width={220} height={220} priority />
+          <Image
+            src="/logo-wordmark.png"
+            alt="PennaJus"
+            width={200}
+            height={50}
+            priority
+            style={{
+              filter:
+                'drop-shadow(0 0 10px rgba(212,175,55,0.55)) drop-shadow(0 0 28px rgba(212,175,55,0.35)) drop-shadow(0 0 60px rgba(212,175,55,0.2))',
+            }}
+          />
         </div>
         <Badge
           className="mb-6 text-sm px-4 py-1.5"
