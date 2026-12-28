@@ -57,6 +57,7 @@ export default async function DashboardPage() {
       .from('demands')
       .select('id, title, demand_type, status, created_at, due_at')
       .eq('organization_id', orgId)
+      .is('archived_at', null)
       .order('created_at', { ascending: false })
 
     if (demands) {

@@ -54,6 +54,7 @@ export default async function DemandasPage({
       .from('demands')
       .select('id, title, demand_type, area_of_law, status, urgency, created_at, due_at, cliente:clients(nome, cpf_ou_cnpj_formatado)')
       .eq('organization_id', orgId)
+      .is('archived_at', null)
       .order('created_at', { ascending: false })
 
     if (searchParams.busca) {

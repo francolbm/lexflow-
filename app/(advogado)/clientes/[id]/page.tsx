@@ -31,6 +31,7 @@ export default async function ClienteDetailPage({ params }: { params: { id: stri
 
   const { data: demandsRaw } = await service.from('demands')
     .select('id, title, status, created_at').eq('cliente_id', params.id).eq('organization_id', orgId)
+    .is('archived_at', null)
     .order('created_at', { ascending: false })
   const demands = (demandsRaw ?? []) as DemandRow[]
 

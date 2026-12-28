@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { DemandStatus, STATUS_LABELS, canAccessAdminPanel, demandTypeLabel, isLegalTrainer } from '@/lib/types'
 import { TrainerFeedbackPanel } from '@/components/trainer/TrainerFeedbackPanel'
 import { AdminDemandActions } from '@/components/demandas/AdminDemandActions'
+import { ArchiveDemandButton } from '@/components/admin/exclusoes/ArchiveDemandButton'
 import Link from 'next/link'
 import { DownloadFileButton } from '@/components/demandas/DownloadFileButton'
 import { TIMELINE, timelineIndex } from '@/lib/demand-flow'
@@ -286,6 +287,15 @@ export default async function AdminDemandDetailPage({ params }: { params: { id: 
         {/* Sidebar */}
         <div className="space-y-6">
           {/* Admin actions */}
+          {demand.status === 'deletion_requested' && !demand.archived_at && (
+            <Card className="border-0" style={{ backgroundColor: '#0d1f38', borderLeft: '3px solid #d4af37' }}>
+              <CardHeader><CardTitle className="text-white text-base">Pedido de exclusão aberto</CardTitle></CardHeader>
+              <CardContent className="space-y-3">
+                <p className="text-sm text-gray-400">O advogado solicitou a exclusão desta demanda. Aprovar arquiva a demanda (some do painel dele) e mantém no histórico.</p>
+                <ArchiveDemandButton demandId={demand.id} demandTitle={demand.title} />
+              </CardContent>
+            </Card>
+          )}
           {support ? (
             <AdminDemandActions demandId={demand.id} currentStatus={demand.status as DemandStatus} />
           ) : (

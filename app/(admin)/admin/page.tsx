@@ -145,7 +145,7 @@ export default async function AdminPage({
             </div>
           ) : (
             <>
-              <div className="hidden md:grid grid-cols-[auto_1fr_auto_auto_auto_auto_auto] gap-3 px-6 py-3 border-b border-white/10">
+              <div className="hidden md:grid grid-cols-[90px_1fr_160px_150px_100px_110px_180px] gap-3 px-6 py-3 border-b border-white/10">
                 {['ID', 'Título', 'Cliente', 'Tipo', 'Urgência', 'SLA', 'Status'].map(h => (
                   <div key={h} className="text-gray-500 text-xs font-medium uppercase tracking-wide">{h}</div>
                 ))}
@@ -159,7 +159,7 @@ export default async function AdminPage({
                   <Link
                     key={demand.id}
                     href={`/admin/demandas/${demand.id}`}
-                    className="flex md:grid md:grid-cols-[auto_1fr_auto_auto_auto_auto_auto] gap-2 md:gap-3 items-start md:items-center px-4 md:px-6 py-4 hover:bg-white/5 transition-colors group"
+                    className="flex md:grid md:grid-cols-[90px_1fr_160px_150px_100px_110px_180px] gap-2 md:gap-3 items-start md:items-center px-4 md:px-6 py-4 hover:bg-white/5 transition-colors group"
                     style={{ borderTop: idx > 0 ? '1px solid rgba(255,255,255,0.05)' : 'none' }}
                   >
                     <div className="text-gray-500 text-xs font-mono hidden md:block">
@@ -174,10 +174,10 @@ export default async function AdminPage({
                         <span className="text-gray-600 text-xs">{demandTypeLabel(demand.demand_type)}</span>
                       </div>
                     </div>
-                    <div className="hidden md:block text-gray-400 text-sm truncate max-w-[130px]">
+                    <div className="hidden md:block text-gray-400 text-sm truncate">
                       {createdProfile?.full_name || '—'}
                     </div>
-                    <div className="hidden md:block text-gray-400 text-sm truncate max-w-[120px]">
+                    <div className="hidden md:block text-gray-400 text-sm truncate">
                       {demandTypeLabel(demand.demand_type)}
                     </div>
                     <div className="hidden md:block">

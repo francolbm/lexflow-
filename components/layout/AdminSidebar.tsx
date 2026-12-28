@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
-import { LayoutDashboard, Users, BarChart3, LogOut, X, Building2, CreditCard, TrendingUp, FileText, UserRound, GraduationCap, Activity, Megaphone } from 'lucide-react'
+import { LayoutDashboard, Users, BarChart3, LogOut, X, Building2, CreditCard, TrendingUp, FileText, UserRound, GraduationCap, Activity, Megaphone, Archive } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -33,6 +33,7 @@ const navGroups = [
       { href: '/admin/escritorios', label: 'Escritórios', icon: Building2 },
       { href: '/admin/planos', label: 'Planos & Assinaturas', icon: CreditCard },
       { href: '/admin/avisos', label: 'Avisos', icon: Megaphone },
+      { href: '/admin/exclusoes', label: 'Exclusões', icon: Archive },
     ]
   },
   {
