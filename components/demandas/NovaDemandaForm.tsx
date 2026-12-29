@@ -285,9 +285,9 @@ export function NovaDemandaForm({ userId, orgId, role }: NovaDemandaFormProps) {
                   <SelectTrigger className="bg-white/5 border-white/20 text-white">
                     <SelectValue placeholder="Selecione..." />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent className="w-auto min-w-[var(--anchor-width)] max-w-[90vw]">
                     {DEMAND_TYPES.map(t => (
-                      <SelectItem key={t} value={t}>{t}</SelectItem>
+                      <SelectItem key={t} value={t} className="whitespace-nowrap">{t}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -301,12 +301,12 @@ export function NovaDemandaForm({ userId, orgId, role }: NovaDemandaFormProps) {
                       {(v: unknown) => LEGAL_AREAS.find(a => a.slug === v)?.label ?? 'Selecione...'}
                     </SelectValue>
                   </SelectTrigger>
-                  <SelectContent className="bg-slate-900 border-white/20 text-white shadow-xl" style={{ backgroundColor: '#0d1f38', border: '1px solid rgba(255,255,255,0.15)' }}>
+                  <SelectContent className="w-auto min-w-[var(--anchor-width)] max-w-[90vw] bg-slate-900 border-white/20 text-white shadow-xl" style={{ backgroundColor: '#0d1f38', border: '1px solid rgba(255,255,255,0.15)' }}>
                     {LEGAL_AREAS.map(a => (
                       <SelectItem
                         key={a.slug}
                         value={a.slug}
-                        className="text-white hover:bg-white/10 focus:bg-white/10 cursor-pointer py-2.5 px-3"
+                        className="text-white hover:bg-white/10 focus:bg-white/10 cursor-pointer py-2.5 px-3 whitespace-nowrap"
                         style={{ color: 'white' }}
                       >
                         {a.label}
@@ -325,9 +325,9 @@ export function NovaDemandaForm({ userId, orgId, role }: NovaDemandaFormProps) {
                     {(v: unknown) => URGENCY_OPTIONS.find(o => o.value === v)?.label ?? 'Selecione...'}
                   </SelectValue>
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="w-auto min-w-[var(--anchor-width)] max-w-[90vw]">
                   {URGENCY_OPTIONS.map(o => (
-                    <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                    <SelectItem key={o.value} value={o.value} className="whitespace-nowrap">{o.label}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
