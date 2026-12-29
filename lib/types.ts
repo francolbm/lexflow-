@@ -366,8 +366,9 @@ export const DEMAND_TYPES = [
   'Outro',
 ]
 
-// Áreas de atuação — 12 slugs oficiais (enum legal_area no banco).
+// Áreas de atuação — 22 slugs oficiais (enum legal_area no banco).
 // O banco só aceita esses valores; qualquer coisa fora do enum é rejeitada.
+// Expansão de 12 → 22 em 29/12/2026 (migration v2_9d).
 export type LegalArea =
   | 'criminal'
   | 'empresarial'
@@ -381,21 +382,41 @@ export type LegalArea =
   | 'digital'
   | 'previdenciario'
   | 'imobiliario'
+  | 'constitucional'
+  | 'bancario_financeiro'
+  | 'medico_saude'
+  | 'propriedade_intelectual'
+  | 'eleitoral'
+  | 'agrario'
+  | 'maritimo_portuario'
+  | 'notarial_registral'
+  | 'societario'
+  | 'publico_regulatorio'
 
 // Rótulo exibido -> slug enviado ao banco. Preserva ordem intencional.
 export const LEGAL_AREAS: { slug: LegalArea; label: string }[] = [
-  { slug: 'criminal',           label: 'Criminal' },
-  { slug: 'empresarial',        label: 'Empresarial' },
-  { slug: 'civel_contencioso',  label: 'Contencioso Cível' },
-  { slug: 'trabalhista',        label: 'Trabalhista' },
-  { slug: 'tributario',         label: 'Tributário' },
-  { slug: 'familia_sucessoes',  label: 'Família e Sucessões' },
-  { slug: 'consumidor',         label: 'Consumidor' },
-  { slug: 'ambiental',          label: 'Ambiental' },
-  { slug: 'administrativo',     label: 'Administrativo' },
-  { slug: 'digital',            label: 'Digital (LGPD, internet)' },
-  { slug: 'previdenciario',     label: 'Previdenciário' },
-  { slug: 'imobiliario',        label: 'Imobiliário' },
+  { slug: 'criminal',                label: 'Criminal' },
+  { slug: 'empresarial',             label: 'Empresarial' },
+  { slug: 'societario',              label: 'Societário' },
+  { slug: 'civel_contencioso',       label: 'Contencioso Cível' },
+  { slug: 'trabalhista',             label: 'Trabalhista' },
+  { slug: 'tributario',              label: 'Tributário' },
+  { slug: 'familia_sucessoes',       label: 'Família e Sucessões' },
+  { slug: 'consumidor',              label: 'Consumidor' },
+  { slug: 'ambiental',               label: 'Ambiental' },
+  { slug: 'administrativo',          label: 'Administrativo' },
+  { slug: 'publico_regulatorio',     label: 'Público Regulatório' },
+  { slug: 'constitucional',          label: 'Constitucional' },
+  { slug: 'digital',                 label: 'Digital (LGPD, internet)' },
+  { slug: 'previdenciario',          label: 'Previdenciário' },
+  { slug: 'imobiliario',             label: 'Imobiliário' },
+  { slug: 'bancario_financeiro',     label: 'Bancário e Financeiro' },
+  { slug: 'medico_saude',            label: 'Médico e da Saúde' },
+  { slug: 'propriedade_intelectual', label: 'Propriedade Intelectual' },
+  { slug: 'eleitoral',               label: 'Eleitoral' },
+  { slug: 'agrario',                 label: 'Agrário' },
+  { slug: 'maritimo_portuario',      label: 'Marítimo e Portuário' },
+  { slug: 'notarial_registral',      label: 'Notarial e Registral' },
 ]
 
 // Retro-compatibilidade temporária: alguns lugares ainda importam AREAS_OF_LAW.
