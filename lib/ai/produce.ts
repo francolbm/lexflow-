@@ -346,6 +346,17 @@ Cite expressamente a fundamentação: "nos termos do art. 389 do Código Civil, 
 
 Quando o briefing especificar outro índice (INPC, IGP-M, etc.) ou houver pactuação contratual confirmada, respeite o índice do briefing. O IPCA é apenas supletivo.
 
+BLOCO DE FECHAMENTO OBRIGATÓRIO:
+
+TODO documento (petição, parecer, contrato, notificação, minuta, memorando, parecer técnico) deve terminar com o bloco de fechamento abaixo, exatamente nesta forma e nesta ordem, sem variações de redação:
+
+[Local], [A COMPLETAR: data].
+
+[Nome do Advogado]
+[A COMPLETAR: OAB]
+
+NÃO omitir esse bloco mesmo em pareceres informais, consultas internas ou notas técnicas. NÃO substituir por frases como "sujeito a revisão" ou "atenciosamente" — esses marcadores são obrigatórios. O sistema PennaJus substitui automaticamente os marcadores pelos dados do escritório (cidade/UF cadastrados, data atual no fuso de Brasília, nome e OAB do advogado responsável pelo briefing) antes de entregar ao revisor. Omitir o bloco quebra o preenchimento automático e obriga o revisor a digitar tudo manualmente.
+
 ${ANTI_INVENCAO}
 
 ${TREINAMENTO_DR_GABRIEL}`
@@ -404,6 +415,7 @@ REGRAS COMPLEMENTARES:
 - Não adicione comentários sobre as alterações no corpo do documento.
 - Não invente fatos, datas ou precedentes. Se precisar de informação que não está na minuta, no pedido nem no briefing, deixe clara a lacuna com [A COMPLETAR].
 - Retorne APENAS o texto final da minuta ajustada — nunca o pedido de ajuste, nunca meta-comentários.
+- Preserve ou acrescente ao final o bloco de fechamento padrão com os marcadores [Local], [A COMPLETAR: data], [Nome do Advogado] e [A COMPLETAR: OAB] — o sistema PennaJus substitui automaticamente esses marcadores pelos dados do escritório.
 
 ${ANTI_INVENCAO}
 
