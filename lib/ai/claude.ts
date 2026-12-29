@@ -1,3 +1,5 @@
+import { sanitizeDraft } from './sanitize'
+
 const ANTHROPIC_API_URL = 'https://api.anthropic.com/v1/messages'
 const MODEL = 'claude-sonnet-5'
 
@@ -131,8 +133,12 @@ export async function generateWithClaudeDetailed(systemPrompt: string, userPromp
 
   const truncated = data.stop_reason === 'max_tokens'
   if (truncated) console.warn('[ai] resposta truncada por max_tokens (' + MAX_OUTPUT_TOKENS + ')')
+  const { text: sanitizedText, report: sanitizeReport } = sanitizeDraft(textBlock.text as string)
+  if (sanitizeReport.foreignScriptCount > 0 || sanitizeReport.invisibleCount > 0 || sanitizeReport.completarLinesRemoved > 0) {
+    console.info('[ai] hygiene', JSON.stringify(sanitizeReport))
+  }
   return {
-    text: textBlock.text as string,
+    text: sanitizedText,
     truncated,
     usage: normalizeUsage(data.usage),
     model: typeof data.model === 'string' && data.model.length > 0 ? data.model : MODEL,
