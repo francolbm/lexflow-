@@ -303,6 +303,57 @@ const REGRA_R_TRANSICAO = `REGIME DE TRANSIÇÃO + MODULAÇÃO DE EFEITOS:
 
 OBRIGATÓRIO: ao pleitear invalidação de ato, cláusula ou norma, OU ao suscitar overriding de precedente/súmula, dedicar parágrafo específico às consequências práticas (art. 20 LINDB), ao regime de transição (art. 23 LINDB) e, quando couber, pedir modulação de efeitos (art. 927 §3º CPC).`
 
+const REGRA_V_REGIME_VERBAS = `SEPARAÇÃO DE REGIME JURÍDICO ANTES DE ESTIMAR VERBAS TRABALHISTAS:
+
+GATILHO: demandas envolvendo servidor público, empregado público, contratado temporário ou qualquer vínculo com a Administração Pública direta ou indireta.
+
+PROIBIÇÃO: é vedado presumir regime celetista pelo tipo ou nome da entidade, bem como atribuir probabilidade "moderada" ou "alta" a FGTS, 13º salário, férias ou demais verbas celetistas sem indicar no texto QUAL regime foi confirmado e POR QUAL DOCUMENTO (contrato, edital, portaria ou lei local).
+
+AÇÃO OBRIGATÓRIA (verificação em 2 passos):
+1. Identificar a personalidade jurídica e a esfera federativa do ente contratante.
+2. Confirmar o regime jurídico do vínculo em concreto:
+   (a) ESTATUTÁRIO (sem FGTS/verbas celetistas; apuração pelo estatuto);
+   (b) TEMPORÁRIO DE DIREITO PÚBLICO (art. 37, IX, CF + lei local/federal aplicável; sem conversão automática em CLT);
+   (c) CELETISTA (incidência das verbas trabalhistas).
+
+CASOS DE FRONTEIRA:
+- Agências reguladoras: autarquias em regime especial; em regra, vínculo estatutário (Justiça Comum, salvo lei específica).
+- Fundações públicas de direito privado: em regra, regime celetista (Justiça do Trabalho — art. 114, I, CF), salvo contratação temporária administrativa (art. 37, IX, CF), que atrai regime jurídico-administrativo.
+- Fundações autárquicas (fundações públicas de direito público): equiparam-se às autarquias; em regra, regime estatutário (Justiça Comum — Federal ou Estadual, conforme o ente), ressalvadas contratações temporárias administrativas (art. 37, IX, CF), que também seguem regime jurídico-administrativo próprio.
+- Consórcios públicos (Lei nº 11.107/2005, art. 6º, § 2º): pessoal próprio em regra submetido à CLT, ressalvados servidores cedidos (mantêm o regime de origem) e contratações temporárias administrativas.
+
+REGRA DE ABSTENÇÃO: ausente o documento comprobatório do regime, rebaixar a estimativa das verbas para "a confirmar após juntada do contrato/edital/lei local" ou suspender o pleito específico.`
+
+const REGRA_W_MS_PROVA = `MANDADO DE SEGURANÇA E PROVA PRÉ-CONSTITUÍDA:
+
+GATILHO: análise de cabimento de mandado de segurança (Lei nº 12.016/2009) contra ato administrativo.
+
+PROIBIÇÃO: afastar MS quando:
+1. Houver necessidade de perícia, oitiva de testemunhas ou juntada de prova dependente de terceiro/dilação;
+2. A pretensão buscar condenação retroativa a parcelas vencidas;
+3. O ato impugnado for continuado/plurilateral sem ato coator delimitado e datado.
+
+AÇÃO OBRIGATÓRIA: diante de discussão sobre desvio de finalidade, exaurimento de motivo emergencial ou prorrogações sucessivas, priorizar ação de conhecimento pelo rito comum compatível (fazendário, federal, estadual ou trabalhista).
+
+EXCEÇÃO RESTRITA — MS PREVENTIVO EM PRORROGAÇÕES SUCESSIVAS: admitir menção ao MS preventivo (art. 1º, Lei nº 12.016/2009) EXCLUSIVAMENTE se cumpridas, de forma cumulativa, três travas:
+
+1. Justo receio objetivo e documentado de nova prorrogação (minuta de aditivo, memorando, despacho ou ato preparatório concreto — nunca presunção pelo histórico);
+2. Prova pré-constituída da ilegalidade e do esgotamento do motivo emergencial;
+3. Escopo estrito ao ato futuro, vedando cumulação com pedido de efetivação, cobrança pretérita ou tentativa de reabrir prorrogações já alcançadas pela decadência de 120 dias.`
+
+const REGRA_X_CONTROLE_EXTERNO = `CONTROLE EXTERNO NÃO É TUTELA INDIVIDUAL DO CONSULENTE:
+
+GATILHO: menção a Ação Popular (Lei nº 4.717/1965), Improbidade Administrativa (Lei nº 8.429/1992, com a redação da Lei nº 14.230/2021) ou representação ao Ministério Público.
+
+REGRA CONDICIONAL POR POLO E OBJETO:
+
+ATIVAR COMO VIA PRINCIPAL APENAS SE:
+(consulente = cidadão no gozo dos direitos políticos, inclusive vereador atuando como cidadão) E (objeto explícito do briefing = anulação de ato lesivo ao patrimônio público, à moralidade administrativa, ao meio ambiente ou ao patrimônio histórico/cultural).
+
+NOS DEMAIS CASOS: proibido colocar Ação Popular, Improbidade Administrativa ou representação ao MP na tabela de medidas, no plano de ação ou como recomendação principal de tutela individual. Eventual menção a irregularidade administrativa entra apenas como NOTA LATERAL CURTA de cautela institucional.
+
+TRAVA NORMATIVA: não citar improbidade administrativa sem conferir o enquadramento posterior às alterações da Lei nº 14.230/2021.`
+
 const TREINAMENTO_DR_GABRIEL = `${GLOSSARIO_TECNICO}
 
 ${REGRA_E_ATERRISSAGEM}
@@ -331,7 +382,13 @@ ${REGRA_S_VIA_PROCESSUAL}
 
 ${REGRA_T_COMPETENCIA_FORO}
 
-${REGRA_U_JUROS_MORA}`
+${REGRA_U_JUROS_MORA}
+
+${REGRA_V_REGIME_VERBAS}
+
+${REGRA_W_MS_PROVA}
+
+${REGRA_X_CONTROLE_EXTERNO}`
 
 export const DRAFT_SYSTEM_PROMPT = `Você é um assistente jurídico especializado em produzir minutas para advogados brasileiros.
 Gere um documento jurídico completo, formal e tecnicamente correto com base no briefing fornecido.
