@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { canOperate, canReview, decideFlowAction, decideSupportStatus, timelineIndex, TIMELINE, type Actor } from './demand-flow'
+import { canOperate, canReview, canReadDraft, decideFlowAction, decideSupportStatus, timelineIndex, TIMELINE, type Actor } from './demand-flow'
 import { SIGNATURE_DECLARATION, validateOab } from './signature'
 import { createSupportToken, verifySupportToken } from './support-mode'
 import type { DemandStatus } from './types'
 
-const actor = (over: Partial<Actor> = {}): Actor => ({ staff: false, supportMode: false, orgRole: null, isReviewer: false, ...over })
+const actor = (over: Partial<Actor> = {}): Actor => ({ staff: false, supportMode: false, orgRole: null, isReviewer: false, isTrainer: false, ...over })
 const assistant = actor({ orgRole: 'assistant' })
 const owner = actor({ orgRole: 'admin' })
 const ownerReviewer = actor({ orgRole: 'admin', isReviewer: true })
@@ -13,18 +13,23 @@ const lawyerNotReviewer = actor({ orgRole: 'lawyer' })
 const client = actor({ orgRole: 'client' })
 const staff = actor({ staff: true })
 const staffSupport = actor({ staff: true, supportMode: true })
+const trainer = actor({ isTrainer: true })
 
 describe('papéis', () => {
   it('operador = dono, advogado, assistente; cliente externo e estranho não', () => {
     expect([assistant, owner, reviewer].every(canOperate)).toBe(true)
-    expect([client, actor(), staff].some(canOperate)).toBe(false)
+    expect([client, actor(), staff, trainer].some(canOperate)).toBe(false)
   })
   it('revisor exige is_reviewer; dono só se acumular; staff nunca', () => {
     expect(canReview(reviewer)).toBe(true); expect(canReview(ownerReviewer)).toBe(true)
-    expect([assistant, owner, lawyerNotReviewer, staff, staffSupport].some(canReview)).toBe(false)
+    expect([assistant, owner, lawyerNotReviewer, staff, staffSupport, trainer].some(canReview)).toBe(false)
   })
   it('staff em Modo Suporte opera, mas não revisa', () => {
     expect(canOperate(staffSupport)).toBe(true); expect(canOperate(staff)).toBe(false)
+  })
+  it('canReadDraft libera operadores + Jurista Treinador; cliente externo e estranho não', () => {
+    expect([assistant, owner, reviewer, staffSupport, trainer].every(canReadDraft)).toBe(true)
+    expect([client, actor(), staff].some(canReadDraft)).toBe(false)
   })
 })
 

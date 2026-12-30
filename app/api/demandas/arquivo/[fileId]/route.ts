@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { loadDemandContext } from '@/lib/demand-actor'
-import { canOperate } from '@/lib/demand-flow'
+import { canReadDraft } from '@/lib/demand-flow'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -25,7 +25,7 @@ export async function GET(_req: NextRequest, { params }: { params: { fileId: str
 
   const loaded = await loadDemandContext(demandId)
   if (!loaded.ok) return NextResponse.json({ error: 'Arquivo não encontrado' }, { status: 404 })
-  if (!canOperate(loaded.ctx.actor)) return NextResponse.json({ error: 'Arquivo não encontrado' }, { status: 404 })
+  if (!canReadDraft(loaded.ctx.actor)) return NextResponse.json({ error: 'Arquivo não encontrado' }, { status: 404 })
 
   const { data: signed, error } = await db.storage.from(file.bucket_name).createSignedUrl(file.storage_path, 60, { download: file.original_name })
   if (error || !signed) return NextResponse.json({ error: 'Não foi possível gerar o link do arquivo.' }, { status: 500 })

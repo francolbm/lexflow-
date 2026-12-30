@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { loadDemandContext } from '@/lib/demand-actor'
-import { canOperate } from '@/lib/demand-flow'
+import { canReadDraft } from '@/lib/demand-flow'
 import { loadOfficeBranding } from '@/lib/office-branding'
 import { toDocxFileName, txtToDocxBuffer } from '@/lib/txt-to-docx'
 
@@ -26,7 +26,7 @@ export async function GET(_req: NextRequest, { params }: { params: { fileId: str
 
   const loaded = await loadDemandContext(demandId)
   if (!loaded.ok) return NextResponse.json({ error: 'Arquivo não encontrado' }, { status: 404 })
-  if (!canOperate(loaded.ctx.actor)) return NextResponse.json({ error: 'Arquivo não encontrado' }, { status: 404 })
+  if (!canReadDraft(loaded.ctx.actor)) return NextResponse.json({ error: 'Arquivo não encontrado' }, { status: 404 })
 
   const { data: blob, error: dlError } = await db.storage.from(file.bucket_name).download(file.storage_path)
   if (dlError || !blob) return NextResponse.json({ error: 'Não foi possível ler o arquivo original.' }, { status: 500 })

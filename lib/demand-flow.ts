@@ -13,6 +13,8 @@ export interface Actor {
   orgRole: OrgRole | null
   /** organization_members.is_reviewer */
   isReviewer: boolean
+  /** profiles.role = 'jurista_treinador' — staff restrito que lê peças para treinar o modelo */
+  isTrainer: boolean
 }
 
 /** Operador do escritório: quem alimenta e supervisiona a IA (dono, advogado, assistente). Cliente externo não. */
@@ -20,6 +22,8 @@ export const canOperate = (a: Actor) =>
   (a.staff && a.supportMode) || a.orgRole === 'admin' || a.orgRole === 'lawyer' || a.orgRole === 'assistant'
 /** Advogado Revisor: só quem tem is_reviewer, em membro ativo do escritório. */
 export const canReview = (a: Actor) => !a.staff && canOperate(a) && a.isReviewer
+/** Leitura de rascunho da peça: operadores + Jurista Treinador (que precisa ler para dar parecer). Nunca cobre a versão final. */
+export const canReadDraft = (a: Actor) => canOperate(a) || a.isTrainer
 
 export type FlowAction =
   | 'generate_draft'      // gera (ou regera) o rascunho com a IA

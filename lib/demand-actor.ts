@@ -2,7 +2,7 @@
 // Usado por todas as rotas do ciclo; a decisão em si fica em lib/demand-flow (pura e testada).
 import { cookies } from 'next/headers'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
-import { isPlatformStaff, type DemandStatus, type OrgRole } from '@/lib/types'
+import { isPlatformStaff, isLegalTrainer, type DemandStatus, type OrgRole } from '@/lib/types'
 import { SUPPORT_COOKIE, verifySupportToken, type SupportSession } from '@/lib/support-mode'
 import type { Actor } from '@/lib/demand-flow'
 
@@ -28,13 +28,14 @@ export async function loadDemandContext(demandId: string): Promise<ContextResult
 
   const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single()
   const staff = isPlatformStaff(profile?.role)
+  const isTrainer = isLegalTrainer(profile?.role)
   const support = staff ? verifySupportToken(cookies().get(SUPPORT_COOKIE)?.value, user.id) : null
 
   const { data: member } = await db.from('organization_members').select('role, is_reviewer')
     .eq('organization_id', demand.organization_id).eq('user_id', user.id).eq('status', 'active').maybeSingle()
 
-  // Quem não é da equipe nem do escritório nem enxerga que a demanda existe
-  if (!staff && !member) return { ok: false, status: 404, error: 'Demanda não encontrada' }
+  // Quem não é da equipe (staff pleno ou trainer) nem do escritório nem enxerga que a demanda existe
+  if (!staff && !isTrainer && !member) return { ok: false, status: 404, error: 'Demanda não encontrada' }
 
   return {
     ok: true,
@@ -45,6 +46,7 @@ export async function loadDemandContext(demandId: string): Promise<ContextResult
         staff, supportMode: !!support,
         orgRole: (member?.role as OrgRole | undefined) ?? null,
         isReviewer: !!member?.is_reviewer,
+        isTrainer,
       },
       support,
     },
