@@ -132,11 +132,12 @@ export function NovaDemandaForm({ userId, orgId, role }: NovaDemandaFormProps) {
 
     const supabase = createClient()
 
-    const { data: demand, error: demandError } = await supabase
-      .from('demands')
-      .insert({
+    // A criação passa pela API (checa papel e OAB); os anexos continuam subindo direto pelo navegador
+    const res = await fetch('/api/demandas', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
         organization_id: orgId,
-        created_by: userId,
         cliente_id: cliente?.id ?? null,
         title: formData.title,
         demand_type: DEMAND_TYPE_MAP[formData.demand_type] || formData.demand_type,
@@ -145,18 +146,20 @@ export function NovaDemandaForm({ userId, orgId, role }: NovaDemandaFormProps) {
         objective: formData.objective,
         facts: formData.facts,
         strategic_notes: formData.strategic_notes || null,
-        status: 'received',
-      })
-      .select()
-      .single()
+      }),
+    })
+    const json = await res.json().catch(() => null) as { demand?: { id: string }; error?: string; code?: string | null } | null
+    const demand = json?.demand
 
-    if (demandError) {
+    if (!res.ok || !demand) {
       // 42501 = barrado pela RLS (ex.: assinatura venceu com o formulário aberto)
-      setError(demandError.code === '42501'
+      setError(json?.code === '42501'
         ? 'Não foi possível abrir a solicitação: a assinatura do escritório não está ativa. Veja em Assinatura.'
-        : demandError.code === QUOTA_ERROR
+        : json?.code === QUOTA_ERROR
           ? 'Limite do plano atingido: o escritório já usou todas as demandas deste período. Veja em Assinatura como fazer upgrade.'
-          : 'Erro ao criar demanda: ' + demandError.message)
+          : res.status === 403 && json?.error
+            ? json.error
+            : 'Erro ao criar demanda: ' + (json?.error ?? 'tente novamente.'))
       setLoading(false)
       return
     }

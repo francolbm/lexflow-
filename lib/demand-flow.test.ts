@@ -1,10 +1,13 @@
 import { describe, it, expect } from 'vitest'
-import { canOperate, canReview, canReadDraft, decideFlowAction, decideSupportStatus, timelineIndex, TIMELINE, type Actor } from './demand-flow'
+import {
+  canOperate, canReview, canReadDraft, decideFlowAction, decideSupportStatus, timelineIndex, TIMELINE,
+  hasOab, needsOab, oabBlocksCreate, decideCreateDemand, NO_OAB_CREATE, NO_OAB_FORWARD, NO_OAB_SIGN, type Actor,
+} from './demand-flow'
 import { SIGNATURE_DECLARATION, validateOab } from './signature'
 import { createSupportToken, verifySupportToken } from './support-mode'
 import type { DemandStatus } from './types'
 
-const actor = (over: Partial<Actor> = {}): Actor => ({ staff: false, supportMode: false, orgRole: null, isReviewer: false, isTrainer: false, ...over })
+const actor = (over: Partial<Actor> = {}): Actor => ({ staff: false, supportMode: false, orgRole: null, isReviewer: false, isTrainer: false, hasOab: true, ...over })
 const assistant = actor({ orgRole: 'assistant' })
 const owner = actor({ orgRole: 'admin' })
 const ownerReviewer = actor({ orgRole: 'admin', isReviewer: true })
@@ -75,6 +78,100 @@ describe('decideFlowAction', () => {
     for (const s of ['in_lawyer_review', 'in_supervision', 'finalized', 'received'] as DemandStatus[]) {
       expect(decideFlowAction('return_to_review', s, reviewer)).toMatchObject({ ok: false, status: 409 })
     }
+  })
+})
+
+describe('bloqueio sem OAB', () => {
+  const semOab = (over: Partial<Actor>) => actor({ ...over, hasOab: false })
+
+  it('hasOab exige número E UF preenchidos (espaços não contam)', () => {
+    expect(hasOab({ oab_number: '123456', oab_uf: 'RO' })).toBe(true)
+    expect(hasOab({ oab_number: '123456', oab_uf: null })).toBe(false)
+    expect(hasOab({ oab_number: '', oab_uf: 'RO' })).toBe(false)
+    expect(hasOab({ oab_number: '   ', oab_uf: 'RO' })).toBe(false)
+    expect(hasOab({ oab_number: '123456', oab_uf: ' ' })).toBe(false)
+    expect(hasOab({})).toBe(false)
+    expect(hasOab(null)).toBe(false)
+    expect(hasOab(undefined)).toBe(false)
+  })
+
+  it('precisa de OAB: dono e advogado; assistente, cliente e equipe PennaJus não', () => {
+    expect(needsOab(owner)).toBe(true); expect(needsOab(reviewer)).toBe(true)
+    expect([assistant, client, staff, staffSupport, trainer].some(needsOab)).toBe(false)
+  })
+
+  it('oabBlocksCreate (botão Nova Solicitação) segue a mesma regra', () => {
+    expect(oabBlocksCreate('lawyer', { oab_number: null, oab_uf: null })).toBe(true)
+    expect(oabBlocksCreate('admin', { oab_number: '1', oab_uf: null })).toBe(true)
+    expect(oabBlocksCreate('lawyer', { oab_number: '123456', oab_uf: 'RO' })).toBe(false)
+    expect(oabBlocksCreate('assistant', null)).toBe(false)
+    expect(oabBlocksCreate(null, null)).toBe(false)
+    expect(oabBlocksCreate(undefined, null)).toBe(false)
+  })
+
+  describe('criar demanda', () => {
+    it('advogado e dono com OAB criam; assistente cria mesmo sem OAB', () => {
+      expect(decideCreateDemand(reviewer)).toEqual({ ok: true })
+      expect(decideCreateDemand(owner)).toEqual({ ok: true })
+      expect(decideCreateDemand(semOab({ orgRole: 'assistant' }))).toEqual({ ok: true })
+    })
+    it('advogado ou dono sem OAB: 403 com a mensagem de cadastro', () => {
+      expect(decideCreateDemand(semOab({ orgRole: 'lawyer' }))).toEqual({ ok: false, status: 403, error: NO_OAB_CREATE })
+      expect(decideCreateDemand(semOab({ orgRole: 'admin' }))).toEqual({ ok: false, status: 403, error: NO_OAB_CREATE })
+      expect(decideCreateDemand(semOab({ orgRole: 'admin', isReviewer: true }))).toEqual({ ok: false, status: 403, error: NO_OAB_CREATE })
+    })
+    it('cliente externo, estranho, equipe e treinador não criam por esta rota (403, papel antes da OAB)', () => {
+      for (const a of [client, actor(), staff, staffSupport, trainer]) {
+        expect(decideCreateDemand(a)).toMatchObject({ ok: false, status: 403 })
+        expect(decideCreateDemand(a)).not.toMatchObject({ error: NO_OAB_CREATE })
+      }
+    })
+  })
+
+  describe('encaminhar ao revisor', () => {
+    it('advogado ou dono sem OAB: 403 com a mensagem de cadastro', () => {
+      expect(decideFlowAction('forward_to_reviewer', 'in_supervision', semOab({ orgRole: 'lawyer' })))
+        .toEqual({ ok: false, status: 403, error: NO_OAB_FORWARD })
+      expect(decideFlowAction('forward_to_reviewer', 'in_supervision', semOab({ orgRole: 'admin' })))
+        .toEqual({ ok: false, status: 403, error: NO_OAB_FORWARD })
+    })
+    it('assistente sem OAB e equipe em Modo Suporte seguem encaminhando', () => {
+      expect(decideFlowAction('forward_to_reviewer', 'in_supervision', semOab({ orgRole: 'assistant' }))).toEqual({ ok: true, to: 'in_lawyer_review' })
+      expect(decideFlowAction('forward_to_reviewer', 'in_supervision', semOab({ staff: true, supportMode: true }))).toEqual({ ok: true, to: 'in_lawyer_review' })
+    })
+    it('com OAB, advogado e dono encaminham', () => {
+      expect(decideFlowAction('forward_to_reviewer', 'in_supervision', owner)).toEqual({ ok: true, to: 'in_lawyer_review' })
+      expect(decideFlowAction('forward_to_reviewer', 'in_supervision', lawyerNotReviewer)).toEqual({ ok: true, to: 'in_lawyer_review' })
+    })
+    it('quem não é operador continua 403 de papel', () => {
+      expect(decideFlowAction('forward_to_reviewer', 'in_supervision', semOab({ orgRole: 'client' }))).toMatchObject({ ok: false, status: 403 })
+      expect(decideFlowAction('forward_to_reviewer', 'in_supervision', semOab({ orgRole: 'client' }))).not.toMatchObject({ error: NO_OAB_FORWARD })
+    })
+  })
+
+  describe('assinar', () => {
+    it('revisor sem OAB não assina (403), seja advogado ou dono', () => {
+      expect(decideFlowAction('sign', 'signature_checkpoint', semOab({ orgRole: 'lawyer', isReviewer: true })))
+        .toEqual({ ok: false, status: 403, error: NO_OAB_SIGN })
+      expect(decideFlowAction('sign', 'signature_checkpoint', semOab({ orgRole: 'admin', isReviewer: true })))
+        .toEqual({ ok: false, status: 403, error: NO_OAB_SIGN })
+    })
+    it('nem assistente marcado como revisor assina sem OAB', () => {
+      expect(decideFlowAction('sign', 'signature_checkpoint', semOab({ orgRole: 'assistant', isReviewer: true })))
+        .toEqual({ ok: false, status: 403, error: NO_OAB_SIGN })
+    })
+    it('revisor com OAB assina normalmente', () => {
+      expect(decideFlowAction('sign', 'signature_checkpoint', reviewer)).toEqual({ ok: true, to: 'finalized' })
+    })
+  })
+
+  it('as outras ações não exigem OAB (gerar, ajustar versão, pedir ajustes, aprovar, voltar)', () => {
+    const r = semOab({ orgRole: 'lawyer', isReviewer: true })
+    expect(decideFlowAction('generate_draft', 'received', r)).toEqual({ ok: true, to: 'in_ai_production' })
+    expect(decideFlowAction('upload_version', 'in_supervision', r)).toEqual({ ok: true, to: 'in_supervision' })
+    expect(decideFlowAction('request_adjustment', 'in_lawyer_review', r, 'x')).toEqual({ ok: true, to: 'adjustments_requested' })
+    expect(decideFlowAction('approve_for_signing', 'in_lawyer_review', r)).toEqual({ ok: true, to: 'signature_checkpoint' })
+    expect(decideFlowAction('return_to_review', 'signature_checkpoint', r)).toEqual({ ok: true, to: 'in_lawyer_review' })
   })
 })
 

@@ -9,6 +9,8 @@ import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
 import { createClient } from '@/lib/supabase/client'
 import { formatPhone } from '@/lib/perfil'
+import { UFS } from '@/lib/br-format'
+import { parseOab } from '@/lib/oab'
 import type { PerfilData } from './PerfilSections'
 
 const field = 'mt-1 bg-white/5 border-white/10 text-white'
@@ -20,6 +22,33 @@ export function DadosSection({ profile, roleLabel }: { profile: PerfilData; role
   const [fullName, setFullName] = useState(profile.fullName)
   const [phone, setPhone] = useState(formatPhone(profile.phone))
   const [saving, setSaving] = useState(false)
+  const [oabNumber, setOabNumber] = useState(profile.oabNumber ?? '')
+  const [oabUf, setOabUf] = useState(profile.oabUf ?? '')
+  const [savingOab, setSavingOab] = useState(false)
+  const oabChanged = oabNumber.trim() !== (profile.oabNumber ?? '') || oabUf !== (profile.oabUf ?? '')
+
+  // OAB passa pela API (o navegador não escreve essas colunas). Sem número E UF a pessoa não abre demandas.
+  async function saveOab() {
+    const parsed = parseOab({ number: oabNumber, uf: oabUf })
+    if (!parsed.ok || parsed.empty) {
+      toast.add({ type: 'error', title: parsed.ok ? 'Informe o número e a UF da OAB' : parsed.error })
+      return
+    }
+    setSavingOab(true)
+    const res = await fetch('/api/perfil/oab', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ oabNumber: parsed.oab_number, oabUf: parsed.oab_uf }),
+    })
+    const json = await res.json().catch(() => null) as { error?: string } | null
+    setSavingOab(false)
+    if (!res.ok) {
+      toast.add({ type: 'error', title: 'Não foi possível salvar a OAB', description: json?.error })
+      return
+    }
+    setOabNumber(parsed.oab_number)
+    toast.add({ title: 'OAB salva' })
+    router.refresh() // libera o botão Nova Solicitação
+  }
 
   async function save(e: React.FormEvent) {
     e.preventDefault()
@@ -50,6 +79,7 @@ export function DadosSection({ profile, roleLabel }: { profile: PerfilData; role
 
   const memberSince = new Date(profile.createdAt).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })
   const oab = profile.oabNumber ? `${profile.oabNumber}${profile.oabUf ? ` / ${profile.oabUf}` : ''}` : 'Não informada'
+  const oabIncomplete = !profile.oabNumber?.trim() || !profile.oabUf?.trim()
 
   return (
     <form onSubmit={save} className="space-y-4">
@@ -70,10 +100,36 @@ export function DadosSection({ profile, roleLabel }: { profile: PerfilData; role
           <Label htmlFor="email" className="text-gray-300 text-sm">E-mail</Label>
           <Input id="email" value={profile.email} readOnly disabled className={readOnly} />
         </div>
-        <div>
-          <Label htmlFor="oab" className="text-gray-300 text-sm">OAB</Label>
-          <Input id="oab" value={oab} readOnly disabled className={readOnly} />
-        </div>
+        {profile.oabVerified ? (
+          <div>
+            <Label htmlFor="oab" className="text-gray-300 text-sm">OAB</Label>
+            <Input id="oab" value={oab} readOnly disabled className={readOnly} />
+            <p className="mt-1 text-xs text-gray-500">Verificada. Para alterar, fale com o suporte.</p>
+          </div>
+        ) : (
+          <div data-oab-edit>
+            <Label htmlFor="oabNumber" className="text-gray-300 text-sm">OAB</Label>
+            <div className="mt-1 flex gap-2">
+              <Input
+                id="oabNumber" inputMode="numeric" placeholder="123456" value={oabNumber} maxLength={12}
+                onChange={(e) => setOabNumber(e.target.value)} className="flex-1 bg-white/5 border-white/10 text-white"
+              />
+              <select
+                id="oabUf" aria-label="UF da OAB" value={oabUf} onChange={(e) => setOabUf(e.target.value)}
+                className="w-20 rounded-md border border-white/10 bg-[#0a192f] px-2 text-sm text-white"
+              >
+                <option value="">UF</option>
+                {UFS.map((uf) => <option key={uf} value={uf}>{uf}</option>)}
+              </select>
+              <Button type="button" onClick={saveOab} disabled={savingOab || !oabChanged} variant="outline" className="shrink-0">
+                {savingOab ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Salvar OAB'}
+              </Button>
+            </div>
+            {oabIncomplete && (
+              <p className="mt-1 text-xs text-yellow-400">Sem número e UF da OAB você não abre nem encaminha demandas.</p>
+            )}
+          </div>
+        )}
         <div className="sm:col-span-2">
           <Label htmlFor="papel" className="text-gray-300 text-sm">Papel</Label>
           <Input id="papel" value={roleLabel ?? '—'} readOnly disabled className={readOnly} />

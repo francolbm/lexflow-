@@ -2,10 +2,11 @@ import { createClient } from '@/lib/supabase/server'
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse } from 'next/server'
 import { PLANS, isPlanCode } from '@/lib/types'
+import { parseOab } from '@/lib/oab'
 
 export async function POST(request: Request) {
   try {
-    const { email, password, fullName, oabNumber, planType: rawPlanType = 'start', cnpj, razaoSocial, cep, logradouro, numero, complemento, bairro, cidade, estado } = await request.json()
+    const { email, password, fullName, oabNumber, oabUf, planType: rawPlanType = 'start', cnpj, razaoSocial, cep, logradouro, numero, complemento, bairro, cidade, estado } = await request.json()
 
     if (!email || !password || !fullName) {
       return NextResponse.json(
@@ -13,6 +14,10 @@ export async function POST(request: Request) {
         { status: 400 }
       )
     }
+
+    // OAB opcional; se vier, número E UF (sem os dois o advogado não abre demandas)
+    const oab = parseOab({ number: typeof oabNumber === 'string' ? oabNumber : '', uf: typeof oabUf === 'string' ? oabUf : '' })
+    if (!oab.ok) return NextResponse.json({ error: oab.error }, { status: 400 })
 
     // 'free' foi extinto na v4; aceito como Start só por compatibilidade com
     // páginas de cadastro antigas abertas no navegador. Remover depois.
@@ -130,7 +135,8 @@ export async function POST(request: Request) {
       full_name: fullName,
       email: email,
       role: 'advogado',
-      oab_number: oabNumber || null,
+      oab_number: oab.empty ? null : oab.oab_number,
+      oab_uf: oab.empty ? null : oab.oab_uf,
       accepted_terms_at: new Date().toISOString()
     })
     if (profileError) return rollback('profile', profileError)

@@ -10,6 +10,8 @@ import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { createClient } from '@/lib/supabase/client'
 import { PLANS, PLAN_CODES, formatPlanPrice, isPlanCode, planTrialLabel, type PlanCode } from '@/lib/types'
+import { UFS } from '@/lib/br-format'
+import { parseOab } from '@/lib/oab'
 
 export default function CadastroPage() {
   const router = useRouter()
@@ -18,6 +20,7 @@ export default function CadastroPage() {
     email: '',
     password: '',
     oabNumber: '',
+    oabUf: '',
     acceptedTerms: false,
     planType: 'start' as PlanCode,
     cnpj: '',
@@ -151,6 +154,13 @@ export default function CadastroPage() {
       }
     }
 
+    // OAB é opcional, mas número sem UF (ou o contrário) não serve: sem os dois a pessoa não abre demandas
+    const oab = parseOab({ number: formData.oabNumber, uf: formData.oabUf })
+    if (!oab.ok) {
+      setError(oab.error)
+      return
+    }
+
     setLoading(true)
     setError('')
 
@@ -163,6 +173,7 @@ export default function CadastroPage() {
           password: formData.password,
           fullName: formData.fullName,
           oabNumber: formData.oabNumber,
+          oabUf: formData.oabUf,
           planType: formData.planType,
           cnpj: formData.cnpj,
           razaoSocial: formData.razaoSocial,
@@ -516,18 +527,32 @@ export default function CadastroPage() {
 
               <div className="space-y-2">
                 <Label htmlFor="oabNumber" className="text-gray-300 text-sm">
-                  Número da OAB{' '}
-                  <span className="text-gray-500 text-xs">(opcional)</span>
+                  OAB{' '}
+                  <span className="text-gray-500 text-xs">(necessária para abrir demandas; pode preencher depois no Perfil)</span>
                 </Label>
-                <Input
-                  id="oabNumber"
-                  name="oabNumber"
-                  type="text"
-                  placeholder="Ex: SP 123456"
-                  value={formData.oabNumber}
-                  onChange={handleChange}
-                  className="bg-white/5 border-white/20 text-white placeholder:text-gray-500"
-                />
+                <div className="flex gap-2">
+                  <Input
+                    id="oabNumber"
+                    name="oabNumber"
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="Ex: 123456"
+                    value={formData.oabNumber}
+                    onChange={handleChange}
+                    className="flex-1 bg-white/5 border-white/20 text-white placeholder:text-gray-500"
+                  />
+                  <select
+                    id="oabUf"
+                    name="oabUf"
+                    aria-label="UF da OAB"
+                    value={formData.oabUf}
+                    onChange={handleChange}
+                    className="w-20 rounded-md border border-white/20 bg-white/5 px-2 text-sm text-white"
+                  >
+                    <option value="">UF</option>
+                    {UFS.map((uf) => <option key={uf} value={uf}>{uf}</option>)}
+                  </select>
+                </div>
               </div>
 
               <div className="flex items-start gap-3 pt-2">

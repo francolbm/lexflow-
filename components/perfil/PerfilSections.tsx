@@ -19,6 +19,8 @@ export interface PerfilData {
   phone: string
   oabNumber: string | null
   oabUf: string | null
+  /** profiles.oab_verified: verificada não se edita pelo Perfil */
+  oabVerified: boolean
   createdAt: string
   hasAvatar: boolean
 }

@@ -4,7 +4,7 @@ import { cookies } from 'next/headers'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { isPlatformStaff, isLegalTrainer, type DemandStatus, type OrgRole } from '@/lib/types'
 import { SUPPORT_COOKIE, verifySupportToken, type SupportSession } from '@/lib/support-mode'
-import type { Actor } from '@/lib/demand-flow'
+import { hasOab, type Actor } from '@/lib/demand-flow'
 
 export interface DemandContext {
   user: { id: string }
@@ -26,7 +26,7 @@ export async function loadDemandContext(demandId: string): Promise<ContextResult
     .select('id, status, organization_id, adjustment_notes').eq('id', demandId).maybeSingle()
   if (!demand) return { ok: false, status: 404, error: 'Demanda não encontrada' }
 
-  const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single()
+  const { data: profile } = await supabase.from('profiles').select('role, oab_number, oab_uf').eq('id', user.id).single()
   const staff = isPlatformStaff(profile?.role)
   const isTrainer = isLegalTrainer(profile?.role)
   const support = staff ? verifySupportToken(cookies().get(SUPPORT_COOKIE)?.value, user.id) : null
@@ -47,6 +47,7 @@ export async function loadDemandContext(demandId: string): Promise<ContextResult
         orgRole: (member?.role as OrgRole | undefined) ?? null,
         isReviewer: !!member?.is_reviewer,
         isTrainer,
+        hasOab: hasOab(profile),
       },
       support,
     },

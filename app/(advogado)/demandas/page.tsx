@@ -1,7 +1,6 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { DemandStatusBadge } from '@/components/demandas/DemandStatusBadge'
@@ -9,6 +8,8 @@ import { Header } from '@/components/layout/Header'
 import { DemandStatus, demandTypeLabel } from '@/lib/types'
 import { PlusCircle, FileText, Clock, ChevronRight, Paperclip, Trash2 } from 'lucide-react'
 import { DeleteRequestButton } from '@/components/demandas/DeleteRequestButton'
+import { NovaDemandaButton } from '@/components/demandas/NovaDemandaButton'
+import { oabBlocksCreate } from '@/lib/demand-flow'
 
 export default async function DemandasPage({
   searchParams,
@@ -28,12 +29,14 @@ export default async function DemandasPage({
 
   const { data: membership } = await supabase
     .from('organization_members')
-    .select('organization_id')
+    .select('organization_id, role')
     .eq('user_id', user.id)
     .eq('status', 'active')
     .single()
 
   const orgId = membership?.organization_id
+  // Dono/advogado sem OAB no perfil vê a lista, mas não abre demanda (mesma regra da API)
+  const oabBlocked = oabBlocksCreate(membership?.role, profile)
 
   let demands: Array<{
     id: string
@@ -171,13 +174,11 @@ export default async function DemandasPage({
             <h2 className="text-xl font-bold text-white">Todas as Demandas</h2>
             <p className="text-gray-400 text-sm mt-0.5">{demands.length} demanda{demands.length !== 1 ? 's' : ''} encontrada{demands.length !== 1 ? 's' : ''}</p>
           </div>
-          <Link href="/demandas/nova">
-            <Button className="gold-btn font-semibold gap-2">
-              <PlusCircle className="h-4 w-4" />
-              <span className="hidden sm:inline">Nova Solicitação</span>
-              <span className="sm:hidden">Nova</span>
-            </Button>
-          </Link>
+          <NovaDemandaButton blocked={oabBlocked} className="gold-btn font-semibold gap-2">
+            <PlusCircle className="h-4 w-4" />
+            <span className="hidden sm:inline">Nova Solicitação</span>
+            <span className="sm:hidden">Nova</span>
+          </NovaDemandaButton>
         </div>
 
         {/* Busca ampla */}
@@ -225,12 +226,10 @@ export default async function DemandasPage({
                 <p className="text-gray-600 text-sm mb-6">
                   {searchParams.status ? 'Tente outro filtro' : 'Crie sua primeira solicitação'}
                 </p>
-                <Link href="/demandas/nova">
-                  <Button className="gold-btn font-semibold">
-                    <PlusCircle className="mr-2 h-4 w-4" />
-                    Nova Solicitação
-                  </Button>
-                </Link>
+                <NovaDemandaButton blocked={oabBlocked} className="gold-btn font-semibold">
+                  <PlusCircle className="mr-2 h-4 w-4" />
+                  Nova Solicitação
+                </NovaDemandaButton>
               </div>
             ) : (
               <>

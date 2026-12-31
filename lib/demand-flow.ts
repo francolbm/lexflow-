@@ -15,7 +15,24 @@ export interface Actor {
   isReviewer: boolean
   /** profiles.role = 'jurista_treinador' — staff restrito que lê peças para treinar o modelo */
   isTrainer: boolean
+  /** profiles.oab_number e profiles.oab_uf preenchidos (ver hasOab) */
+  hasOab: boolean
 }
+
+/** Campos de OAB do perfil (profiles.oab_number / profiles.oab_uf). */
+export interface OabFields { oab_number?: string | null; oab_uf?: string | null }
+/** OAB cadastrada = número E UF preenchidos. A conferência no CNA fica com validateOab (lib/signature). */
+export const hasOab = (p?: OabFields | null) => !!p?.oab_number?.trim() && !!p?.oab_uf?.trim()
+/** Quem precisa de OAB para operar: dono e advogado do escritório. Assistente não tem OAB e segue operando;
+ *  a equipe PennaJus (Modo Suporte) também não é barrada. */
+export const needsOab = (a: Pick<Actor, 'staff' | 'orgRole'>) => !a.staff && (a.orgRole === 'admin' || a.orgRole === 'lawyer')
+/** O botão "Nova Solicitação" e a rota de criação usam a mesma regra: a tela e a API nunca discordam. */
+export const oabBlocksCreate = (orgRole: OrgRole | null | undefined, profile?: OabFields | null) =>
+  needsOab({ staff: false, orgRole: orgRole ?? null }) && !hasOab(profile)
+
+export const NO_OAB_CREATE = 'Cadastre seu número de OAB em Perfil antes de abrir demandas.'
+export const NO_OAB_FORWARD = 'Cadastre seu número de OAB em Perfil antes de encaminhar demandas ao Revisor.'
+export const NO_OAB_SIGN = 'Cadastre seu número de OAB em Perfil antes de assinar.'
 
 /** Operador do escritório: quem alimenta e supervisiona a IA (dono, advogado, assistente). Cliente externo não. */
 export const canOperate = (a: Actor) =>
@@ -42,6 +59,16 @@ const WRONG_STATUS = 'Esta ação não está disponível no status atual da dema
 const NOT_REVIEWER = 'Somente o Advogado Revisor pode executar esta ação.'
 const NOT_OPERATOR = 'Somente membros do escritório podem executar esta ação.'
 
+/**
+ * Abrir demanda (POST /api/demandas). Só membro operador do escritório (a RLS ainda confere assinatura e cota).
+ * Dono ou advogado sem OAB: 403. A equipe PennaJus não abre demanda por esta rota.
+ */
+export function decideCreateDemand(actor: Actor): { ok: true } | { ok: false; status: number; error: string } {
+  if (actor.staff || !canOperate(actor)) return { ok: false, status: 403, error: NOT_OPERATOR }
+  if (needsOab(actor) && !actor.hasOab) return { ok: false, status: 403, error: NO_OAB_CREATE }
+  return { ok: true }
+}
+
 /** Status em que o assistente pode gerar/regerar o rascunho. */
 export const GENERATE_FROM: DemandStatus[] = ['received', 'in_supervision', 'adjustments_requested']
 
@@ -67,6 +94,7 @@ export function decideFlowAction(action: FlowAction, status: DemandStatus, actor
 
     case 'forward_to_reviewer':
       if (!operator) return fail(403, NOT_OPERATOR)
+      if (needsOab(actor) && !actor.hasOab) return fail(403, NO_OAB_FORWARD)
       if (status !== 'in_supervision') return fail(409, WRONG_STATUS)
       return { ok: true, to: 'in_lawyer_review' }
 
@@ -88,6 +116,8 @@ export function decideFlowAction(action: FlowAction, status: DemandStatus, actor
 
     case 'sign':
       if (!reviewer) return fail(403, NOT_REVIEWER)
+      // Sem OAB ninguém assina, seja qual for o papel no escritório
+      if (!actor.hasOab) return fail(403, NO_OAB_SIGN)
       if (status !== 'signature_checkpoint') return fail(409, WRONG_STATUS)
       return { ok: true, to: 'finalized' }
   }

@@ -45,6 +45,7 @@ export default async function PerfilPage() {
             phone: profile.phone ?? '',
             oabNumber: profile.oab_number,
             oabUf: profile.oab_uf,
+            oabVerified: !!profile.oab_verified,
             createdAt: profile.created_at,
             hasAvatar: !!profile.avatar_url,
           }}

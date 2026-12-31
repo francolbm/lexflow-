@@ -7,6 +7,8 @@ import { StatusBadge } from '@/components/demandas/StatusBadge'
 import { Header } from '@/components/layout/Header'
 import { DemandStatus, demandTypeLabel } from '@/lib/types'
 import { PlusCircle, FileText, Clock, CheckCircle2, AlertCircle, Activity, ChevronRight } from 'lucide-react'
+import { NovaDemandaButton } from '@/components/demandas/NovaDemandaButton'
+import { oabBlocksCreate } from '@/lib/demand-flow'
 
 export default async function DashboardPage() {
   const supabase = createClient()
@@ -23,12 +25,14 @@ export default async function DashboardPage() {
   // Get user's organization
   const { data: membership } = await supabase
     .from('organization_members')
-    .select('organization_id')
+    .select('organization_id, role')
     .eq('user_id', user.id)
     .eq('status', 'active')
     .single()
 
   const orgId = membership?.organization_id
+  // Dono/advogado sem OAB no perfil vê a lista, mas não abre demanda (mesma regra da API)
+  const oabBlocked = oabBlocksCreate(membership?.role, profile)
 
   // Cadastro pendente de pagamento: o titular vai direto ativar a assinatura
   if (orgId) {
@@ -101,12 +105,10 @@ export default async function DashboardPage() {
             </h2>
             <p className="text-gray-400 mt-1">Aqui está o resumo das suas demandas.</p>
           </div>
-          <Link href="/demandas/nova">
-            <Button className="gold-btn font-semibold hidden sm:flex items-center gap-2">
-              <PlusCircle className="h-4 w-4" />
-              Nova Solicitação
-            </Button>
-          </Link>
+          <NovaDemandaButton blocked={oabBlocked} className="gold-btn font-semibold hidden sm:flex items-center gap-2">
+            <PlusCircle className="h-4 w-4" />
+            Nova Solicitação
+          </NovaDemandaButton>
         </div>
 
         {/* Stats Cards */}
@@ -185,12 +187,10 @@ export default async function DashboardPage() {
                 </div>
                 <p className="text-gray-400 font-medium mb-1">Nenhuma demanda ainda</p>
                 <p className="text-gray-600 text-sm mb-6">Crie sua primeira solicitação de documento</p>
-                <Link href="/demandas/nova">
-                  <Button className="gold-btn font-semibold">
-                    <PlusCircle className="mr-2 h-4 w-4" />
-                    Criar primeira demanda
-                  </Button>
-                </Link>
+                <NovaDemandaButton blocked={oabBlocked} className="gold-btn font-semibold">
+                  <PlusCircle className="mr-2 h-4 w-4" />
+                  Criar primeira demanda
+                </NovaDemandaButton>
               </div>
             ) : (
               <div className="space-y-0">
@@ -226,12 +226,10 @@ export default async function DashboardPage() {
 
         {/* Mobile CTA */}
         <div className="mt-6 sm:hidden">
-          <Link href="/demandas/nova" className="block">
-            <Button className="gold-btn font-semibold w-full py-5">
-              <PlusCircle className="mr-2 h-4 w-4" />
-              Nova Solicitação
-            </Button>
-          </Link>
+          <NovaDemandaButton blocked={oabBlocked} linkClassName="block" className="gold-btn font-semibold w-full py-5">
+            <PlusCircle className="mr-2 h-4 w-4" />
+            Nova Solicitação
+          </NovaDemandaButton>
         </div>
       </div>
     </>

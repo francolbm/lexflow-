@@ -40,9 +40,10 @@ import { POST as sign } from '@/app/api/demands/[id]/sign/route'
 import { POST as returnToReview } from '@/app/api/demands/[id]/return-to-review/route'
 import { GET as downloadFinal } from '@/app/api/demands/[id]/download-final/route'
 import { POST as supportAction } from '@/app/api/demands/[id]/support-action/route'
+import { POST as createDemand } from '@/app/api/demandas/route'
 
 const ORG = uid(), OTHER_ORG = uid(), DEMAND = uid()
-const U = { staff: uid(), assistant: uid(), reviewer: uid(), owner: uid(), outsider: uid() }
+const U = { staff: uid(), assistant: uid(), reviewer: uid(), owner: uid(), outsider: uid(), noOab: uid() }
 
 let db: FakeDb
 function seed() {
@@ -50,12 +51,14 @@ function seed() {
     profiles: [
       { id: U.staff, role: 'admin' }, { id: U.assistant, role: 'assistente' }, { id: U.reviewer, role: 'advogado', oab_number: '123456', oab_uf: 'SP' },
       { id: U.owner, role: 'advogado' }, { id: U.outsider, role: 'advogado' },
+      { id: U.noOab, role: 'advogado', oab_number: '123456', oab_uf: null },
     ],
     organization_members: [
       { organization_id: ORG, user_id: U.assistant, role: 'assistant', status: 'active', is_reviewer: false },
       { organization_id: ORG, user_id: U.reviewer, role: 'lawyer', status: 'active', is_reviewer: true },
       { organization_id: ORG, user_id: U.owner, role: 'admin', status: 'active', is_reviewer: false },
       { organization_id: OTHER_ORG, user_id: U.outsider, role: 'lawyer', status: 'active', is_reviewer: true },
+      { organization_id: ORG, user_id: U.noOab, role: 'lawyer', status: 'active', is_reviewer: true },
     ],
     demands: [{ id: DEMAND, organization_id: ORG, status: 'received', adjustment_notes: null, title: 'Petição', demand_type: 'petition' }],
   })
@@ -349,5 +352,73 @@ describe('cerco no banco (regra emulada, igual ao trigger v2_0b)', () => {
     expect(ok.error).toBeNull()
     expect((await db.from('demand_signatures').update({ signature_declaration: 'y' }).eq('demand_id', DEMAND)).error?.message).toMatch(/imutável/)
     expect((await db.from('demand_signatures').delete().eq('demand_id', DEMAND)).error?.message).toMatch(/apagada/)
+  })
+})
+
+describe('bloqueio sem OAB nas rotas', () => {
+  const nova = {
+    title: 'Contestação', demand_type: 'petition', area_of_law: 'civil', urgency: 'medium',
+    objective: 'Contestar', facts: 'Fatos', strategic_notes: null,
+  }
+  const demandsCount = () => db.rows('demands').length
+
+  it('POST /api/demandas: advogado sem UF da OAB recebe 403 com a mensagem de cadastro e nada é gravado', async () => {
+    as(U.noOab)
+    const before = demandsCount()
+    const res = await createDemand(req({ organization_id: ORG, ...nova }))
+    expect(res.status).toBe(403)
+    expect((await res.json()).error).toBe('Cadastre seu número de OAB em Perfil antes de abrir demandas.')
+    expect(demandsCount()).toBe(before)
+  })
+
+  it('POST /api/demandas: dono do escritório sem OAB também recebe 403', async () => {
+    as(U.owner)
+    expect((await createDemand(req({ organization_id: ORG, ...nova }))).status).toBe(403)
+  })
+
+  it('POST /api/demandas: advogado com OAB e assistente sem OAB abrem a demanda (status received, created_by = quem abriu)', async () => {
+    as(U.reviewer)
+    let res = await createDemand(req({ organization_id: ORG, ...nova }))
+    expect(res.status).toBe(200)
+    let body = await res.json()
+    expect(db.rows('demands').find((d) => d.id === body.demand.id)).toMatchObject({ status: 'received', created_by: U.reviewer, organization_id: ORG })
+    as(U.assistant)
+    res = await createDemand(req({ organization_id: ORG, ...nova }))
+    expect(res.status).toBe(200)
+    body = await res.json()
+    expect(db.rows('demands').find((d) => d.id === body.demand.id)).toMatchObject({ created_by: U.assistant })
+  })
+
+  it('POST /api/demandas: sem login 401; outro escritório 403; corpo incompleto 400', async () => {
+    as(null)
+    expect((await createDemand(req({ organization_id: ORG, ...nova }))).status).toBe(401)
+    as(U.outsider)
+    expect((await createDemand(req({ organization_id: ORG, ...nova }))).status).toBe(403)
+    as(U.reviewer)
+    expect((await createDemand(req({ organization_id: ORG, title: 'x' }))).status).toBe(400)
+  })
+
+  it('forward_to_reviewer: advogado sem OAB 403 e a demanda não muda; assistente segue encaminhando', async () => {
+    put('in_supervision')
+    db.rows('deliveries').push({ id: uid(), demand_id: DEMAND, version_no: 1 })
+    as(U.noOab)
+    const res = await forward(req(), ctx)
+    expect(res.status).toBe(403)
+    expect((await res.json()).error).toMatch(/OAB/)
+    expect(status()).toBe('in_supervision')
+    as(U.assistant)
+    expect((await forward(req(), ctx)).status).toBe(200)
+    expect(status()).toBe('in_lawyer_review')
+  })
+
+  it('sign: revisor sem OAB 403, sem assinatura gravada', async () => {
+    put('signature_checkpoint')
+    db.rows('deliveries').push({ id: uid(), demand_id: DEMAND, version_no: 1 })
+    as(U.noOab)
+    const res = await sign(req({ declaration_accepted: true }), ctx)
+    expect(res.status).toBe(403)
+    expect((await res.json()).error).toMatch(/OAB/)
+    expect(status()).toBe('signature_checkpoint')
+    expect(db.rows('demand_signatures')).toHaveLength(0)
   })
 })
