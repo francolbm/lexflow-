@@ -1,9 +1,10 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ORIGIN_LABELS, isTxt, pickVersion, type PreviewVersion } from '@/lib/draft-versions'
-import { AlertTriangle, Download, FileText, MessageSquareWarning } from 'lucide-react'
+import { parseOrFallback } from '@/lib/ai/document-tags'
+import { AlertTriangle, Download, FileText, MessageSquareWarning, StickyNote } from 'lucide-react'
 
 interface Props {
   versions: PreviewVersion[]   // da mais nova para a mais antiga (lib/draft-versions.buildVersions)
@@ -19,6 +20,7 @@ export function DraftPreview({ versions, emptyHint }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const current = versions[0] ?? null
   const shown = pickVersion(versions, selectedId)
+  const parsed = useMemo(() => shown?.text ? parseOrFallback(shown.text) : null, [shown?.text])
 
   if (!shown || !current) {
     return (
@@ -44,6 +46,12 @@ export function DraftPreview({ versions, emptyHint }: Props) {
             {isCurrent
               ? <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-green-500/20 text-green-300 border border-green-500/30" data-current-badge>ATUAL</span>
               : <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-gray-500/20 text-gray-300 border border-gray-500/30" data-old-badge>versão anterior</span>}
+            {parsed && parsed.pendentes > 0 && (
+              <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-yellow-500/20 text-yellow-200 border border-yellow-500/40" data-pending-badge
+                title="Exportação em DOCX/TXT bloqueada até preencher as pendências via 'Pedir ajuste'.">
+                {parsed.pendentes} pendência{parsed.pendentes > 1 ? 's' : ''}
+              </span>
+            )}
             <span className="text-gray-500 text-xs">{ORIGIN_LABELS[shown.origin]} · {fmt(shown.createdAt)}</span>
           </div>
           {shown.fileId && (
@@ -85,13 +93,23 @@ export function DraftPreview({ versions, emptyHint }: Props) {
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-[1fr_12rem] gap-4">
-          <div className="rounded-lg p-4 max-h-96 overflow-y-auto" style={{ backgroundColor: '#0a192f' }} data-preview-text>
-            {shown.text !== null
-              ? <div className="text-gray-200 text-sm leading-relaxed whitespace-pre-wrap">{shown.text}</div>
-              : <p className="text-gray-500 text-sm" data-no-preview>
-                  {isTxt(shown.fileName) ? 'Prévia não carregada para esta versão antiga.' : 'Prévia indisponível para este formato'}
-                  {shown.fileName ? ` (${shown.fileName})` : ''}. Baixe o arquivo para ler.
-                </p>}
+          <div className="space-y-3">
+            <div className="rounded-lg p-4 max-h-96 overflow-y-auto" style={{ backgroundColor: '#0a192f' }} data-preview-text>
+              {parsed && parsed.documento !== null
+                ? <div className="text-gray-200 text-sm leading-relaxed whitespace-pre-wrap">{parsed.documento}</div>
+                : <p className="text-gray-500 text-sm" data-no-preview>
+                    {isTxt(shown.fileName) ? 'Prévia não carregada para esta versão antiga.' : 'Prévia indisponível para este formato'}
+                    {shown.fileName ? ` (${shown.fileName})` : ''}. Baixe o arquivo para ler.
+                  </p>}
+            </div>
+            {parsed && parsed.notas && (
+              <div className="rounded-lg border border-blue-400/25 bg-blue-500/5 p-3 max-h-60 overflow-y-auto" data-preview-notes>
+                <div className="flex items-center gap-1.5 text-blue-200 text-xs font-semibold uppercase tracking-wide mb-2">
+                  <StickyNote className="h-3.5 w-3.5" /> Notas ao advogado (não exportadas)
+                </div>
+                <div className="text-blue-100/90 text-sm leading-relaxed whitespace-pre-wrap">{parsed.notas}</div>
+              </div>
+            )}
           </div>
 
           <ul className="space-y-1.5" data-version-list aria-label="Versões">

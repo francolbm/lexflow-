@@ -5,6 +5,7 @@ import { extractSupportFilesText } from '@/lib/ai/extract-text'
 import { findMissingRequested } from '@/lib/ai/requested-values'
 import { autofillClosingBlock } from '@/lib/ai/autofill-closing'
 import { loadClosingDataFromDemand } from '@/lib/ai/closing-data'
+import { parseAiOutput } from '@/lib/ai/document-tags'
 import { maybeRetrieveForProduce } from '@/lib/jardim/produce-helper'
 import { maybeRetrievePrivate } from '@/lib/jardim/retrieve-private'
 import { maybeRunCritico, buildRetrievalScores } from '@/lib/canal/produce-integration'
@@ -42,6 +43,56 @@ Exemplos de aplicação correta:
 - Se precisar citar jurisprudência: cite APENAS se a decisão estiver no contexto fornecido; caso contrário, use linguagem aberta como "conforme entendimento majoritário da jurisprudência pátria" SEM atribuir a tribunal específico ou número de acórdão.
 
 Esta regra é INVIOLÁVEL. O advogado revisor prefere uma lacuna visível que ele possa preencher a uma informação inventada que pode comprometer a peça e expô-lo profissionalmente.`
+
+// Regras A + B ditadas pelo Dr. Gabriel apos a rejeicao da demanda #630848ff (28/12/2026, validadas 30/12).
+// Vem PRIMEIRO no TREINAMENTO_DR_GABRIEL: toda peca passa por elas.
+
+const REGRA_A_SAIDA_LIMPA = `SEPARAÇÃO OBRIGATÓRIA ENTRE DOCUMENTO E RACIOCÍNIO INTERNO:
+
+Toda saída deste agente deve vir em dois blocos marcados por tags, nesta ordem exata:
+
+<documento>
+[a peça jurídica limpa, pronta para o advogado revisar e protocolar / entregar ao cliente]
+</documento>
+
+<notas_ao_advogado>
+[triagem, hipóteses descartadas, lacunas do briefing, perguntas pendentes, recomendações estratégicas, alertas sobre fundamentação]
+</notas_ao_advogado>
+
+REGRAS DURAS:
+
+1. É PROIBIDO incluir dentro do bloco <documento> raciocínio de triagem, escolha de via processual, análise de hipóteses, notas estratégicas, perguntas ao advogado, sumário "o que a IA pensou", ou qualquer meta-comentário sobre a redação. Esse conteúdo vai SEMPRE em <notas_ao_advogado>.
+
+2. As tags <documento> e <notas_ao_advogado> são marcadores literais do sistema. NÃO substitua por outros formatos (===, ---, cabeçalhos em maiúsculas, XML diferente).
+
+3. O sistema PennaJus exporta em DOCX/TXT APENAS o conteúdo do bloco <documento>. O bloco <notas_ao_advogado> fica visível somente dentro da plataforma para o advogado titular.
+
+4. Se não houver conteúdo relevante para <notas_ao_advogado>, deixe o bloco vazio mas presente (<notas_ao_advogado></notas_ao_advogado>). NUNCA omita as tags.`
+
+const REGRA_B_FIDELIDADE = `FIDELIDADE AO BRIEFING — NADA FORA DO QUE FOI INFORMADO:
+
+É PROIBIDO incluir, no bloco <documento>, qualquer fato, data, valor, parte, prazo, cláusula contratual, documento aparentemente existente ou pedido que NÃO esteja em uma destas três fontes:
+(i) o briefing escrito pelo advogado titular;
+(ii) os documentos anexados ao caso;
+(iii) as regras do glossário técnico e o contexto recuperado do Jardim Murado.
+
+NÃO É PROIBIDO (e é esperado):
+- Citar lei, súmula, jurisprudência e doutrina pertinentes ao caso, respeitadas as regras ANTI-INVENÇÃO e as regras do glossário.
+- Encadear teses juridicamente corretas que decorrem dos fatos do briefing.
+- Fundamentar pedidos existentes com a melhor técnica.
+
+É PROIBIDO:
+- Supor contexto não informado ("provavelmente a cliente firmou contrato escrito...", "é comum nesses casos que haja prorrogação...").
+- Afirmar existência de título executivo, cláusula, parágrafo, aditivo, prorrogação, rescisão, data, valor ou parte que não conste do briefing ou dos anexos.
+- Acrescentar pedidos acessórios (danos morais, lucros cessantes, tutela de urgência, etc.) que o advogado não pediu.
+- Projetar valores a partir de suposição de salário, prazo ou índice não informado.
+
+PROCEDIMENTO QUANDO FALTAR INFORMAÇÃO FACTUAL:
+- No ponto correspondente do bloco <documento>, escreva o marcador: [PENDENTE: aguardando resposta do advogado sobre <o que falta>].
+- No bloco <notas_ao_advogado>, repita a pergunta de forma direta e enumerada.
+- NÃO preencha com suposição, não "arredonde", não invente.
+
+O marcador [PENDENTE: ...] bloqueia automaticamente a exportação em DOCX/TXT até o advogado substituí-lo pela informação real. É melhor uma lacuna visível que o advogado preenche do que uma informação inventada que compromete a peça e expõe o advogado profissionalmente.`
 
 // Task #27 (05/12/2026): Regras E, I, J + Glossário ditados pelo Dr. Gabriel na sessão #1 do Jurista Treinador.
 // Mesma redação literal no DRAFT e no ADJUST, injetadas DEPOIS de ANTI_INVENCAO pra não contaminar o slice do item 8.
@@ -354,7 +405,11 @@ NOS DEMAIS CASOS: proibido colocar Ação Popular, Improbidade Administrativa ou
 
 TRAVA NORMATIVA: não citar improbidade administrativa sem conferir o enquadramento posterior às alterações da Lei nº 14.230/2021.`
 
-const TREINAMENTO_DR_GABRIEL = `${GLOSSARIO_TECNICO}
+const TREINAMENTO_DR_GABRIEL = `${REGRA_A_SAIDA_LIMPA}
+
+${REGRA_B_FIDELIDADE}
+
+${GLOSSARIO_TECNICO}
 
 ${REGRA_E_ATERRISSAGEM}
 
@@ -625,20 +680,49 @@ export function formatProcessMapForPrompt(map: any): string {
   return lines.join('\n').trim()
 }
 
-export interface ProduceResult { deliveryId: string; versionNo: number; text: string; truncated: boolean }
+export interface ProduceResult { deliveryId: string; versionNo: number; text: string; truncated: boolean; formatVersion: 0 | 2; retriedTags: boolean }
+
+// Regra A exige saída em tags <documento>/<notas_ao_advogado>. Se a IA esquecer,
+// tenta uma vez com reforço; se falhar, grava a versão como format_version=0 (invalida) e a exportação bloqueia.
+async function generateWithTagsEnforcement(
+  systemPrompt: string, userPrompt: string,
+): Promise<{ text: string; usage: ClaudeUsage; model: string; truncated: boolean; formatVersion: 0 | 2; retried: boolean }> {
+  const first = await generateWithClaudeDetailed(systemPrompt, userPrompt)
+  if (parseAiOutput(first.text).documento) {
+    return { text: first.text, usage: first.usage, model: first.model, truncated: first.truncated, formatVersion: 2, retried: false }
+  }
+  const reinforced = `${userPrompt}
+
+AVISO CRÍTICO (Regra A): sua resposta anterior NÃO veio com as tags <documento>...</documento> e <notas_ao_advogado>...</notas_ao_advogado> que a Regra A exige. Refaça a saída completa agora com essas tags obrigatórias ao redor do corpo da peça — sem exceção. O sistema PennaJus bloqueia a exportação sem essas tags.`
+  const second = await generateWithClaudeDetailed(systemPrompt, reinforced)
+  const sumUsage: ClaudeUsage = {
+    input_tokens: (first.usage?.input_tokens ?? 0) + (second.usage?.input_tokens ?? 0),
+    output_tokens: (first.usage?.output_tokens ?? 0) + (second.usage?.output_tokens ?? 0),
+    cache_creation_input_tokens: (first.usage?.cache_creation_input_tokens ?? 0) + (second.usage?.cache_creation_input_tokens ?? 0),
+    cache_read_input_tokens: (first.usage?.cache_read_input_tokens ?? 0) + (second.usage?.cache_read_input_tokens ?? 0),
+  }
+  const formatVersion: 0 | 2 = parseAiOutput(second.text).documento ? 2 : 0
+  return { text: second.text, usage: sumUsage, model: second.model, truncated: second.truncated, formatVersion, retried: true }
+}
 
 /** Grava a nova versão (entrega interna, visible_to_client=false) + arquivo + audit_log.
  *  `audit.ai` traz o `usage` cru e o nome do modelo da chamada à Anthropic — persistidos em
  *  `audit_logs.new_data` para alimentar o painel de consumo (Task #25). */
 async function saveVersion(
   db: Db, demand: { id: string; organization_id: string }, userId: string, versionNo: number,
-  text: string, truncated: boolean, noteBase: string,
+  text: string, truncated: boolean, noteBase: string, formatVersion: 0 | 1 | 2,
   audit: { action: string; previous?: Record<string, unknown>; extra: Record<string, unknown>; ai?: { usage: ClaudeUsage; model: string } },
 ): Promise<string> {
+  const notesWithFlags = [
+    noteBase,
+    truncated ? '⚠ TEXTO TRUNCADO (limite de tokens), requer atenção na supervisão' : null,
+    formatVersion === 0 ? '⚠ FORMATO INVÁLIDO (Regra A): saída sem tags <documento> após retry, exportação bloqueada' : null,
+  ].filter(Boolean).join(' — ')
+
   const { data: delivery, error } = await db.from('deliveries').insert({
     demand_id: demand.id, organization_id: demand.organization_id, version_no: versionNo, delivered_by: userId,
-    notes: truncated ? `${noteBase} — ⚠ TEXTO TRUNCADO (limite de tokens), requer atenção na supervisão` : noteBase,
-    visible_to_client: false, generated_by_ai: true,
+    notes: notesWithFlags,
+    visible_to_client: false, generated_by_ai: true, format_version: formatVersion,
   }).select().single()
   if (error || !delivery) throw new Error('Erro ao registrar entrega: ' + (error?.message || 'erro desconhecido'))
 
@@ -713,7 +797,7 @@ Gere a minuta completa para este documento.`
     maybeRetrievePrivate(retrievalParts, demand.organization_id),
   ])
   const finalUserPrompt = [jardim.block, privada.block, userPrompt].filter(Boolean).join('\n\n')
-  const ai = await generateWithClaudeDetailed(DRAFT_SYSTEM_PROMPT, finalUserPrompt + processMapBlock)
+  const ai = await generateWithTagsEnforcement(DRAFT_SYSTEM_PROMPT, finalUserPrompt + processMapBlock)
   const { text: rawText, auditExtra } = finalizeAiText(ai)
   const closingData = await loadClosingDataFromDemand(db, demand)
   const text = autofillClosingBlock(rawText, closingData)
@@ -728,7 +812,7 @@ Gere a minuta completa para este documento.`
   const { count } = await db.from('deliveries').select('id', { count: 'exact', head: true }).eq('demand_id', demandId)
   const versionNo = (count || 0) + 1
   const deliveryId = await saveVersion(db, demand, userId, versionNo, text, ai.truncated,
-    'Rascunho gerado por IA — aguardando supervisão do assistente',
+    'Rascunho gerado por IA — aguardando supervisão do assistente', ai.formatVersion,
     {
       action: 'ai_generate_draft',
       extra: {
@@ -741,11 +825,13 @@ Gere a minuta completa para este documento.`
         canal_privada_matches_count: privada.matches.length,
         canal_lacunas_flag: critico.flagOn,
         ...(critico.error ? { canal_lacunas_error: critico.error } : {}),
+        tags_format_version: ai.formatVersion,
+        ...(ai.retried ? { tags_retried: true } : {}),
         ...auditExtra,
       },
       ai: { usage: ai.usage, model: ai.model },
     })
-  return { deliveryId, versionNo, text, truncated: ai.truncated }
+  return { deliveryId, versionNo, text, truncated: ai.truncated, formatVersion: ai.formatVersion, retriedTags: ai.retried }
 }
 
 /** Aplica o ajuste pedido pelo revisor (demands.adjustment_notes) sobre a última versão. */
@@ -818,7 +904,7 @@ Agora devolva a minuta completa, com o ajuste integralmente aplicado conforme pr
     maybeRetrievePrivate(retrievalParts, demand.organization_id),
   ])
   const finalUserPrompt = [jardim.block, privada.block, userPrompt].filter(Boolean).join('\n\n')
-  const ai = await generateWithClaudeDetailed(ADJUST_SYSTEM_PROMPT, finalUserPrompt)
+  const ai = await generateWithTagsEnforcement(ADJUST_SYSTEM_PROMPT, finalUserPrompt)
   const { text: rawText, auditExtra } = finalizeAiText(ai)
   const closingData = await loadClosingDataFromDemand(db, demand)
   const text = autofillClosingBlock(rawText, closingData)
@@ -833,7 +919,7 @@ Agora devolva a minuta completa, com o ajuste integralmente aplicado conforme pr
   // aviso ao revisor (aparece na prévia, nunca na peça): o que o pedido citou e a versão não trouxe
   const missing = findMissingRequested(demand.adjustment_notes, text)
   const deliveryId = await saveVersion(db, demand, userId, versionNo, text, ai.truncated,
-    'Ajuste aplicado por IA — aguardando supervisão do assistente',
+    'Ajuste aplicado por IA — aguardando supervisão do assistente', ai.formatVersion,
     {
       action: 'ai_apply_adjustment', previous: { previous_version: last.version_no },
       extra: {
@@ -847,8 +933,10 @@ Agora devolva a minuta completa, com o ajuste integralmente aplicado conforme pr
         canal_lacunas_flag: critico.flagOn,
         ...(critico.error ? { canal_lacunas_error: critico.error } : {}),
         ...(missing.length ? { requested_values_missing: missing } : {}),
+        tags_format_version: ai.formatVersion,
+        ...(ai.retried ? { tags_retried: true } : {}),
       },
       ai: { usage: ai.usage, model: ai.model },
     })
-  return { deliveryId, versionNo, text, truncated: ai.truncated }
+  return { deliveryId, versionNo, text, truncated: ai.truncated, formatVersion: ai.formatVersion, retriedTags: ai.retried }
 }

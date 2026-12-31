@@ -4,6 +4,7 @@ import { loadDemandContext } from '@/lib/demand-actor'
 import { canReadDraft } from '@/lib/demand-flow'
 import { loadOfficeBranding } from '@/lib/office-branding'
 import { toDocxFileName, txtToDocxBuffer } from '@/lib/txt-to-docx'
+import { checkDeliveryForExport } from '@/lib/ai/delivery-export'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -17,7 +18,7 @@ export async function GET(_req: NextRequest, { params }: { params: { fileId: str
 
   const db = createServiceClient()
   const { data: file } = await db.from('delivery_files')
-    .select('storage_path, bucket_name, original_name, deliveries(demand_id)').eq('id', params.fileId).maybeSingle()
+    .select('storage_path, bucket_name, original_name, delivery_id, deliveries(demand_id)').eq('id', params.fileId).maybeSingle()
   if (!file) return NextResponse.json({ error: 'Arquivo não encontrado' }, { status: 404 })
 
   const d = file.deliveries as unknown as { demand_id: string } | { demand_id: string }[] | null
@@ -31,9 +32,13 @@ export async function GET(_req: NextRequest, { params }: { params: { fileId: str
   const { data: blob, error: dlError } = await db.storage.from(file.bucket_name).download(file.storage_path)
   if (dlError || !blob) return NextResponse.json({ error: 'Não foi possível ler o arquivo original.' }, { status: 500 })
 
-  const text = await blob.text()
+  const rawText = await blob.text()
+  const check = await checkDeliveryForExport(db, file.delivery_id, async () => rawText)
+  if (!check.ok) return NextResponse.json({ error: check.error }, { status: check.status })
+
+  const textForDocx = check.formatVersion === 2 ? (check.parsed.documento ?? '') : rawText
   const branding = await loadOfficeBranding(db, loaded.ctx.demand.organization_id)
-  const docxBuffer = await txtToDocxBuffer(text, branding)
+  const docxBuffer = await txtToDocxBuffer(textForDocx, branding)
   const docxName = toDocxFileName(file.original_name)
 
   return new NextResponse(new Uint8Array(docxBuffer), {

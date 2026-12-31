@@ -420,7 +420,8 @@ describe('geração grava a peça limpa e registra no audit_log', () => {
   // com o nome do modelo efetivo da resposta (não mais hardcoded).
   it('audit_log de rascunho e de ajuste traz usage e model da resposta da IA', async () => {
     const { db, demandId } = seed()
-    ai.text = 'PEÇA 1'; ai.truncated = false
+    // Regra A: a IA volta com tags <documento> no 1º tiro — sem retry, usage cai bruto no audit_log.
+    ai.text = '<documento>PEÇA 1</documento>\n<notas_ao_advogado></notas_ao_advogado>'; ai.truncated = false
     ai.usage = { input_tokens: 2000, output_tokens: 500, cache_creation_input_tokens: 0, cache_read_input_tokens: 100 }
     ai.model = 'claude-sonnet-5-20261101'
     await produceInitialDraft(db as never, demandId, uid())
@@ -429,7 +430,7 @@ describe('geração grava a peça limpa e registra no audit_log', () => {
       usage: { input_tokens: 2000, output_tokens: 500, cache_creation_input_tokens: 0, cache_read_input_tokens: 100 },
     })
 
-    ai.text = 'PEÇA 2'; ai.truncated = false
+    ai.text = '<documento>PEÇA 2</documento>\n<notas_ao_advogado></notas_ao_advogado>'; ai.truncated = false
     ai.usage = { input_tokens: 3000, output_tokens: 700, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }
     await produceAdjustment(db as never, demandId, uid())
     expect(audit(db, 'ai_apply_adjustment')).toMatchObject({

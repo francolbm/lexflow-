@@ -27,7 +27,8 @@ vi.mock('@/lib/ai/claude', () => ({
   TRUNCATION_NOTICE: '[truncado]',
   generateWithClaudeDetailed: vi.fn(async () => {
     if (h.aiFail) throw new Error('falha simulada da IA')
-    return { text: 'MINUTA GERADA PELA IA', truncated: false }
+    // Regra A: IA sempre volta com tags <documento>/<notas_ao_advogado>
+    return { text: '<documento>MINUTA GERADA PELA IA</documento>\n<notas_ao_advogado></notas_ao_advogado>', truncated: false }
   }),
 }))
 vi.mock('@/lib/ai/extract-text', () => ({ extractSupportFilesText: async () => '' }))
@@ -224,10 +225,12 @@ describe('ciclo completo v2', () => {
 
     // 6) download final liberado só para quem é do escritório; staff e estranho não
     db.rows('delivery_files').push({ delivery_id: sig.delivery_id, bucket_name: 'delivery-files', storage_path: 'x/v2.txt', original_name: 'peca.txt', created_at: '2026-01-01' })
+    // delivery foi gerado pelo mock com tags <documento>, logo format_version=2 → download extrai e serve inline.
+    await db.storage.from('delivery-files').upload('x/v2.txt', '<documento>MINUTA v2</documento>\n<notas_ao_advogado></notas_ao_advogado>')
     as(U.assistant)
     const dl = await downloadFinal(req(), ctx)
-    expect(dl.status).toBe(307)
-    expect(dl.headers.get('location')).toContain('https://storage.test/signed/delivery-files/x/v2.txt')
+    expect(dl.status).toBe(200)
+    expect(await dl.text()).toContain('MINUTA v2')
     expect(db.rows('audit_logs').some((a) => a.action === 'final_download')).toBe(true)
     as(U.staff)
     expect((await downloadFinal(req(), ctx)).status).toBe(403)

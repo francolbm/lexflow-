@@ -3,6 +3,7 @@ import { loadDemandContext, requestOrigin } from '@/lib/demand-actor'
 import { canOperate } from '@/lib/demand-flow'
 import { loadOfficeBranding } from '@/lib/office-branding'
 import { toDocxFileName, txtToDocxBuffer } from '@/lib/txt-to-docx'
+import { checkDeliveryForExport } from '@/lib/ai/delivery-export'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -29,9 +30,13 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
   const { data: blob, error: dlError } = await ctx.db.storage.from(file.bucket_name).download(file.storage_path)
   if (dlError || !blob) return NextResponse.json({ error: 'Não foi possível ler o arquivo original.' }, { status: 500 })
 
-  const text = await blob.text()
+  const rawText = await blob.text()
+  const check = await checkDeliveryForExport(ctx.db, sig.delivery_id, async () => rawText)
+  if (!check.ok) return NextResponse.json({ error: check.error }, { status: check.status })
+
+  const textForDocx = check.formatVersion === 2 ? (check.parsed.documento ?? '') : rawText
   const branding = await loadOfficeBranding(ctx.db, ctx.demand.organization_id)
-  const docxBuffer = await txtToDocxBuffer(text, branding)
+  const docxBuffer = await txtToDocxBuffer(textForDocx, branding)
   const docxName = toDocxFileName(file.original_name || 'peca-final')
 
   const origin = requestOrigin(request.headers)

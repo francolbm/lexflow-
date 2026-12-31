@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { loadDemandContext } from '@/lib/demand-actor'
 import { decideFlowAction } from '@/lib/demand-flow'
+import { parseAiOutput } from '@/lib/ai/document-tags'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -28,9 +29,17 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
   const { count } = await db.from('deliveries').select('id', { count: 'exact', head: true }).eq('demand_id', demand.id)
   const versionNo = (count || 0) + 1
 
+  // Humano entrega arquivo. Se for .txt com tags <documento>, mantém modo estrito (format_version=2).
+  // Senão (DOCX, PDF, TXT sem tags), grava como 1 para a exportação servir o arquivo inteiro.
+  let formatVersion: 1 | 2 = 1
+  if (file.type === 'text/plain' || /\.txt$/i.test(file.name)) {
+    const probe = await file.slice().text().catch(() => '')
+    if (probe && parseAiOutput(probe).documento) formatVersion = 2
+  }
+
   const { data: delivery, error: dErr } = await db.from('deliveries').insert({
     demand_id: demand.id, organization_id: demand.organization_id, version_no: versionNo, delivered_by: user.id,
-    notes: notes ?? 'Versão ajustada pelo escritório', visible_to_client: false, generated_by_ai: false,
+    notes: notes ?? 'Versão ajustada pelo escritório', visible_to_client: false, generated_by_ai: false, format_version: formatVersion,
   }).select().single()
   if (dErr || !delivery) return NextResponse.json({ error: 'Erro ao registrar a versão: ' + (dErr?.message || 'erro desconhecido') }, { status: 500 })
 
