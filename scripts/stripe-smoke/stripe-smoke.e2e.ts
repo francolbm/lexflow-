@@ -21,7 +21,7 @@ const service: SupabaseClient = createClient(cfg.supabaseUrl, cfg.supabaseServic
 const jar = new Map<string, string>()
 const asUser = createServerClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
   cookies: {
-    getAll: () => [...jar.entries()].map(([name, value]) => ({ name, value })),
+    getAll: () => Array.from(jar.entries()).map(([name, value]) => ({ name, value })),
     setAll: list => list.forEach(({ name, value }) => (value ? jar.set(name, value) : jar.delete(name))),
   },
 })
@@ -112,7 +112,7 @@ describe(`Stripe smoke (${cfg.mode.toUpperCase()}) contra ${cfg.baseUrl}`, () =>
   step('1. cadastro pelo /api/cadastro (plano Start)', async () => {
     const { status, body } = await api('/api/cadastro', {
       method: 'POST',
-      body: JSON.stringify({ email, password, fullName, oabNumber: cfg.oabNumber, planType: 'start' }),
+      body: JSON.stringify({ email, password, fullName, oabNumber: cfg.oabNumber, oabUf: cfg.oabUf, planType: 'start' }),
     })
     expect(status, JSON.stringify(body)).toBe(200)
     expect(body.success).toBe(true)
@@ -276,10 +276,17 @@ describe(`Stripe smoke (${cfg.mode.toUpperCase()}) contra ${cfg.baseUrl}`, () =>
       await stripe.checkout.sessions.expire(state.checkoutSessionId).catch(() => {})
     }
 
+    // Ordem respeitando organizations_owner_user_id_fkey (sem cascade): a org tem que sair
+    // antes de profiles, e profiles antes de auth.users. subscriptions e organization_members
+    // saem antes da org para o cascade da org não disparar o trigger trg_ensure_org_has_lawyer
+    // de forma encadeada (o trigger ainda pode barrar o delete da última membership
+    // lawyer+active; se barrar, o log abaixo instrui a apagar à mão).
     if (state.orgId) {
       await must('demand_files', () => service.from('demand_files').delete().eq('organization_id', state.orgId!))
       await must('demands', () => service.from('demands').delete().eq('organization_id', state.orgId!))
       await must('clients', () => service.from('clients').delete().eq('organization_id', state.orgId!))
+      await must('subscriptions', () => service.from('subscriptions').delete().eq('organization_id', state.orgId!))
+      await must('organization_members', () => service.from('organization_members').delete().eq('organization_id', state.orgId!))
       await must('organizations', () => service.from('organizations').delete().eq('id', state.orgId!))
     }
     if (state.userId) {

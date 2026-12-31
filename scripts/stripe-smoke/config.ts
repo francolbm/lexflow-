@@ -138,7 +138,7 @@ export function parseEnvFile(text: string): Record<string, string> {
 }
 
 export function cookieHeader(jar: Map<string, string>): string {
-  return [...jar.entries()].map(([name, value]) => `${name}=${value}`).join('; ')
+  return Array.from(jar.entries()).map(([name, value]) => `${name}=${value}`).join('; ')
 }
 
 // Espera uma condição ficar verdadeira (webhook chegar, pagamento manual no LIVE).
