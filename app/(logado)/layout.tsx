@@ -19,6 +19,8 @@ export default async function LogadoLayout({ children }: { children: React.React
   if (isPlatformStaff(profile?.role)) {
     return <AdminShell profile={profile} avatarUrl={avatarUrl}>{children}</AdminShell>
   }
+  // Clientes sem aceite registrado (ex.: entraram por convite) aceitam os termos antes.
+  if (!profile?.accepted_terms_at) redirect('/aceitar-termos')
   const [access, filialOrgId] = await Promise.all([getGroupAccess(supabase, user.id), getFilialOrgId(supabase, user.id)])
   return <AdvogadoShell profile={profile} avatarUrl={avatarUrl} showFiliais={access.eligible} showMinhaFilial={!!filialOrgId}>{children}</AdvogadoShell>
 }

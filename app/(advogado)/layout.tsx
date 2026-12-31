@@ -28,6 +28,11 @@ export default async function AdvogadoLayout({
     redirect('/admin')
   }
 
+  // Quem entrou por convite não passou pelo /cadastro: pede o aceite antes de usar o app.
+  if (!profile?.accepted_terms_at) {
+    redirect('/aceitar-termos')
+  }
+
   const [access, filialOrgId] = await Promise.all([getGroupAccess(supabase, user.id), getFilialOrgId(supabase, user.id)])
 
   // Assistant não enxerga menu "Clientes" no sidebar (regra 10/12/2026).
