@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Loader2 } from 'lucide-react'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -21,6 +21,21 @@ export function SegurancaSection({ email, billing }: { email: string; billing: {
   const [confirm, setConfirm] = useState('')
   const [busy, setBusy] = useState(false)
   const [opening, setOpening] = useState(false)
+  // Quem entrou por link de convite ou de recuperação ainda não tem senha
+  // (ou não lembra dela). Nesses casos a sessão não veio de "password" e não
+  // dá para conferir a senha atual: deixamos definir a nova direto.
+  const [needsCurrent, setNeedsCurrent] = useState(true)
+
+  useEffect(() => {
+    const supabase = createClient()
+    supabase.auth.mfa.getAuthenticatorAssuranceLevel().then(({ data }) => {
+      const methods = (data?.currentAuthenticationMethods ?? [])
+        .filter((m): m is { method: string; timestamp: number } => typeof m === 'object' && m !== null && 'timestamp' in m)
+        .sort((a, b) => b.timestamp - a.timestamp)
+      const latest = methods[0]?.method
+      setNeedsCurrent(!latest || latest === 'password')
+    })
+  }, [])
 
   function reset() {
     setCurrent('')
@@ -39,19 +54,22 @@ export function SegurancaSection({ email, billing }: { email: string; billing: {
       toast.add({ type: 'error', title: 'As senhas não conferem' })
       return
     }
-    if (next === current) {
+    if (needsCurrent && next === current) {
       toast.add({ type: 'error', title: 'A nova senha deve ser diferente da atual' })
       return
     }
 
     setBusy(true)
     const supabase = createClient()
-    // updateUser não pede a senha atual; conferimos antes entrando com ela
-    const { error: authErr } = await supabase.auth.signInWithPassword({ email, password: current })
-    if (authErr) {
-      setBusy(false)
-      toast.add({ type: 'error', title: 'Senha atual incorreta' })
-      return
+    // updateUser não pede a senha atual; conferimos antes entrando com ela,
+    // só quando a sessão veio de login com senha
+    if (needsCurrent) {
+      const { error: authErr } = await supabase.auth.signInWithPassword({ email, password: current })
+      if (authErr) {
+        setBusy(false)
+        toast.add({ type: 'error', title: 'Senha atual incorreta' })
+        return
+      }
     }
     const { error } = await supabase.auth.updateUser({ password: next })
     if (error) {
@@ -111,7 +129,11 @@ export function SegurancaSection({ email, billing }: { email: string; billing: {
         <DialogContent className="sm:max-w-md" style={{ backgroundColor: '#112240' }}>
           <DialogHeader><DialogTitle className="text-white">Alterar senha</DialogTitle></DialogHeader>
           <form onSubmit={changePassword} className="space-y-3">
-            <PasswordField id="pw-current" label="Senha atual" value={current} onChange={setCurrent} autoComplete="current-password" />
+            {needsCurrent ? (
+              <PasswordField id="pw-current" label="Senha atual" value={current} onChange={setCurrent} autoComplete="current-password" />
+            ) : (
+              <p className="text-xs text-gray-400">Você entrou por um link enviado ao seu e-mail, então pode definir a senha sem informar a atual.</p>
+            )}
             <PasswordField id="pw-new" label="Nova senha" value={next} onChange={setNext} autoComplete="new-password" />
             <PasswordField id="pw-confirm" label="Confirmar nova senha" value={confirm} onChange={setConfirm} autoComplete="new-password" />
             <p className="text-xs text-gray-500">Mínimo de 8 caracteres, com 1 letra maiúscula, 1 número e 1 caractere especial.</p>

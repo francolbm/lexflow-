@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { createClient } from '@/lib/supabase/client'
+import { passwordProblems } from '@/lib/perfil'
 
 export default function AlterarSenhaPage() {
   const router = useRouter()
@@ -18,6 +19,7 @@ export default function AlterarSenhaPage() {
   const [success, setSuccess] = useState(false)
   const [error, setError] = useState('')
   const [sessionChecked, setSessionChecked] = useState(false)
+  const [hasSession, setHasSession] = useState(false)
 
   useEffect(() => {
     async function checkSession() {
@@ -26,6 +28,8 @@ export default function AlterarSenhaPage() {
       
       if (error || !session) {
         setError('Link expirado ou invalido. Solicite uma nova recuperacao de senha.')
+      } else {
+        setHasSession(true)
       }
       setSessionChecked(true)
     }
@@ -40,8 +44,9 @@ export default function AlterarSenhaPage() {
       return
     }
     
-    if (password.length < 6) {
-      setError('A senha deve ter pelo menos 6 caracteres.')
+    const missing = passwordProblems(password)
+    if (missing.length) {
+      setError(`A senha precisa ter pelo menos: ${missing.join(', ')}.`)
       return
     }
     
@@ -52,7 +57,10 @@ export default function AlterarSenhaPage() {
     const { error } = await supabase.auth.updateUser({ password })
 
     if (error) {
-      setError('Nao foi possivel alterar a senha. Tente novamente.')
+      console.error('alterar-senha: updateUser falhou', error)
+      setError(error.code === 'session_not_found' || error.name === 'AuthSessionMissingError'
+        ? 'Sua sessao expirou. Solicite uma nova recuperacao de senha.'
+        : `Nao foi possivel alterar a senha: ${error.message}`)
       setLoading(false)
       return
     }
@@ -94,12 +102,24 @@ export default function AlterarSenhaPage() {
                   Sua senha foi alterada com sucesso!
                 </p>
                 <div className='mt-6'>
-                  <Link href='/login'>
+                  <Link href='/dashboard'>
                     <Button className='gold-btn font-semibold py-5 text-base'>
-                      Ir para Login
+                      Entrar no PennaJus
                     </Button>
                   </Link>
                 </div>
+              </div>
+            ) : !hasSession ? (
+              <div className='text-center py-4 space-y-4'>
+                <div className='bg-red-500/10 border border-red-500/20 rounded-lg px-4 py-3 text-red-400 text-sm flex items-center gap-2'>
+                  <AlertCircle className='h-4 w-4' />
+                  {error}
+                </div>
+                <Link href='/recuperar-senha'>
+                  <Button className='gold-btn font-semibold py-5 text-base'>
+                    Receber novo link
+                  </Button>
+                </Link>
               </div>
             ) : (
               <form onSubmit={handlePasswordChange} className='space-y-5'>
@@ -119,9 +139,11 @@ export default function AlterarSenhaPage() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
-                    minLength={6}
+                    minLength={8}
+                    autoComplete='new-password'
                     className='bg-white/5 border-white/20 text-white placeholder:text-gray-500 focus:border-yellow-500/50 focus:ring-yellow-500/20'
                   />
+                  <p className='text-xs text-gray-500'>Minimo de 8 caracteres, com 1 letra maiuscula, 1 numero e 1 caractere especial.</p>
                 </div>
 
                 <div className='space-y-2'>
@@ -133,7 +155,8 @@ export default function AlterarSenhaPage() {
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     required
-                    minLength={6}
+                    minLength={8}
+                    autoComplete='new-password'
                     className='bg-white/5 border-white/20 text-white placeholder:text-gray-500 focus:border-yellow-500/50 focus:ring-yellow-500/20'
                   />
                 </div>
