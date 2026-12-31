@@ -13,6 +13,11 @@ const env = Object.fromEntries(
 
 export default defineConfig({
   resolve: { alias: { '@': path.resolve(__dirname) } },
+  // Os arquivos do smoke moram em scripts/stripe-smoke/ e têm tsconfig próprio ali
+  // (ES2022, isolado do tsconfig do app). O esbuild que o Vitest usa auto-detecta
+  // o tsconfig mais próximo de cada arquivo .ts, então o novo tsconfig vale aqui
+  // sem precisar apontá-lo explicitamente. Mantemos scripts/stripe-smoke fora do
+  // tsconfig do app para o `next build` não validar essa pasta.
   test: {
     include: ['scripts/stripe-smoke/**/*.e2e.ts'],
     env,
